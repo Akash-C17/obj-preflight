@@ -2,6 +2,17 @@
 
 Check Blender OBJ exports before bringing them into Roblox Studio or another game editor. Find the exact source lines behind broken faces and catch meshes that exceed your own triangle budget. Files stay on your machine.
 
+## See a repair in 30 seconds
+
+Run `python test_demo.py` with Python 3.10 or newer. The [demo](test_demo.py) builds a temporary four-vertex panel, checks it twice and removes its sample files.
+
+| Face on line 6 | What the checker sees |
+| --- | --- |
+| `f 1 3 5` | Vertex 5 does not exist. Only the first triangle counts. |
+| `f 1 3 4` | Both triangles reference valid corners. The panel passes its two-triangle budget. |
+
+The demo supplies both versions. The checker leaves your own assets unchanged.
+
 ## Try it
 
 Use Python 3.10+ in this folder. On Windows you can replace `python` with `py`.
