@@ -210,8 +210,8 @@ $('clean').onclick=()=>{
 $('restore').onclick=()=>{current.preview=null;current.note='';current.ratio=50;current.recipe='50';choose(current)};
 $('preview').onclick=()=>run('Reducing geometry…',async()=>{
   const a=current,n=+$('ratio').value;a.preview=await job('reduce',a.source,n/100);a.ratio=n;
-  const diff=a.source.f.length-a.preview.f.length;
-  a.note=diff?fmt(diff)+' fewer triangles · '+(100*diff/a.source.f.length).toFixed(1)+'% reduction':'Clean copy · No further reduction at this target';
+  const source=a.source.f.length,actual=a.preview.f.length,diff=source-actual;
+  a.note=fmt(source)+' → '+fmt(actual)+' triangles'+(diff?' ('+(100*diff/source).toFixed(1)+'% fewer)':' · Clean copy, no further reduction at this target');
   choose(a);
 });
 $('home').onclick=()=>viewer.reset();
