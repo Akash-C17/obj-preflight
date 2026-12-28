@@ -1,3 +1,6 @@
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 from preflight import inspect
@@ -31,3 +34,41 @@ class MeshTests(unittest.TestCase):
 
     def test_empty(self):
         self.assertTrue(inspect([])[2])
+
+
+class UnusedVertexTests(unittest.TestCase):
+    def run_cli(self, *args):
+        script = Path(__file__).with_name('preflight.py')
+        return subprocess.run(
+            [sys.executable, str(script), *args], capture_output=True, text=True
+        )
+
+    def test_reports_per_file_only_when_requested(self):
+        sample = Path(__file__).with_name('tile.obj')
+        with tempfile.TemporaryDirectory() as directory:
+            loose = Path(directory) / 'loose.obj'
+            loose.write_text('\n'.join(tile + ['v 2 2 2', '']), encoding='utf-8')
+            result = self.run_cli('--unused', str(sample), str(loose))
+            default = self.run_cli(str(loose))
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), [
+            f'{sample}: 4 vertex records, 2 estimated triangles',
+            '  0 unused vertices',
+            f'{loose}: 5 vertex records, 2 estimated triangles',
+            '  1 unused vertex',
+        ])
+        self.assertEqual(default.returncode, 0, default.stderr)
+        self.assertEqual(default.stdout, f'{loose}: 5 vertex records, 2 estimated triangles\n')
+
+    def test_ignores_invalid_vertices_and_faces_with_relative_indices(self):
+        lines = tile[:-1] + ['v nan 0 0', 'f -5/1 -4/2 -3/3', 'f 1 4 5', 'f 1 4 4']
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'mesh.obj'
+            path.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+            result = self.run_cli('--unused', str(path))
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('  1 unused vertex\n', result.stdout)
+        self.assertIn('invalid vertex reference 5', result.stdout)
+        self.assertIn('repeated vertex index', result.stdout)

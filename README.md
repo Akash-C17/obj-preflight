@@ -52,6 +52,12 @@ Use the process exit code in a build. **0** means clean, **1** means findings or
 
 Folder scans include nested .obj files regardless of extension case, skip nested links and use a stable name order. Explicit input paths are trusted. Use a stable local folder. The checker stores geometry for each current file in memory and buffers the full JSON report. Reports include filenames, so check them before sharing.
 
+Run `python preflight.py --unused tile.obj` to report valid vertices that no
+index-valid face references. The sample reports `0 unused vertices`. An unused
+vertex count does not affect the exit status.
+With `--json --unused`, each file report includes an `unused_vertices` field.
+It is `null` when the file could not be read.
+
 ## What gets checked
 
 Use UTF-8 files with vertices before faces and one record per line. Positive and relative position indices work. The checker flags invalid positions, missing references, repeated corners, faces sharing identical index sets and zero-area triangles. Intentionally double-sided faces can trigger a warning.

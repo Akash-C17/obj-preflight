@@ -8,7 +8,13 @@ from pathlib import Path
 
 
 def inspect(lines, budget=None):
+    count, triangles, errors, _ = _inspect(lines, budget)
+    return count, triangles, errors
+
+
+def _inspect(lines, budget, report_unused=False):
     points, errors, seen = [], [], {}
+    referenced = set() if report_unused else None
     triangles = 0
     for number, line in enumerate(lines, 1):
         parts = line.partition('#')[0].split()
@@ -33,6 +39,8 @@ def inspect(lines, budget=None):
                     ids.append(i-1 if i > 0 else len(points)+i)
                 if len(set(ids)) != len(ids):
                     raise ValueError('repeated vertex index')
+                if referenced is not None:
+                    referenced.update(ids)
                 triangles += len(ids)-2
                 key = tuple(sorted(ids))
                 if key in seen:
@@ -52,7 +60,10 @@ def inspect(lines, budget=None):
         errors.append('no index-valid faces')
     if budget is not None and triangles > budget:
         errors.append(f'triangle budget exceeded by {triangles-budget}')
-    return len(points), triangles, errors
+    unused = None
+    if referenced is not None:
+        unused = sum(point is not None for point in points) - len(referenced)
+    return len(points), triangles, errors, unused
 
 
 def display(value):
@@ -102,18 +113,21 @@ def inputs(root):
         yield root, 'no regular .obj files found in directory'
 
 
-def check(path, error, budget):
-    vertices = triangles = None
+def check(path, error, budget, report_unused=False):
+    vertices = triangles = unused = None
     if error is None:
         try:
             with path.open(encoding='utf-8-sig') as stream:
-                vertices, triangles, issues = inspect(stream, budget)
+                vertices, triangles, issues, unused = _inspect(stream, budget, report_unused)
         except (OSError, UnicodeError) as exc:
             error = str(exc)
     if error is not None:
         issues = [error]
-    return {'name': str(path), 'vertices': vertices,
-            'estimated_triangles': triangles, 'issues': issues}
+    report = {'name': str(path), 'vertices': vertices,
+              'estimated_triangles': triangles, 'issues': issues}
+    if report_unused:
+        report['unused_vertices'] = unused
+    return report
 
 
 def main():
@@ -122,6 +136,7 @@ def main():
                         help='OBJ files or directories to scan recursively (skip nested links)')
     parser.add_argument('--budget', type=int, help='maximum triangles per file')
     parser.add_argument('--json', action='store_true', help='print a single JSON report')
+    parser.add_argument('--unused', action='store_true', help='count unused vertices per file')
     args = parser.parse_args()
     if args.budget is not None and args.budget < 0:
         parser.error('budget must be nonnegative')
@@ -129,7 +144,7 @@ def main():
     reports = []
     for root in args.files:
         for path, error in inputs(root):
-            report = check(path, error, args.budget)
+            report = check(path, error, args.budget, args.unused)
             issues = report['issues']
             failed |= bool(issues)
             if args.json:
@@ -139,6 +154,10 @@ def main():
             else:
                 print(f"{display(path)}: {report['vertices']} vertex records, "
                       f"{report['estimated_triangles']} estimated triangles")
+                if args.unused:
+                    unused = report['unused_vertices']
+                    noun = 'vertex' if unused == 1 else 'vertices'
+                    print(f'  {unused} unused {noun}')
                 for issue in issues:
                     print('  ' + display(issue))
     if args.json:
