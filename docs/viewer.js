@@ -38,7 +38,31 @@ function makeViewer(canvas, onChange) {
     schedule();
   }
 
+  let surface,uvBuffer;
+  function clearMaps(){
+    if(gl&&surface)for(const tex of surface.textures)gl.deleteTexture(tex);
+    surface=null;
+  }
+  function material(info){
+    clearMaps();
+    if(!info){schedule();return}
+    surface=info;
+    if(gl)uploadMaps();
+    schedule();
+  }
+  function uploadMaps(){
+    surface.textures=surface.maps.map(map=>{
+      const tex=gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D,tex);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,map.width,map.height,0,gl.RGBA,gl.UNSIGNED_BYTE,map.data);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+      return tex;
+    });
+    gl.bindBuffer(gl.ARRAY_BUFFER,uvBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER,surface.uv,gl.STATIC_DRAW);
+  }
   function set(mesh) {
+    clearMaps();
     const lo=[Infinity,Infinity,Infinity], hi=lo.map(n=>-n);
     const faces=mesh?.f || [];
     for(const face of faces) for(const i of face) {
@@ -96,6 +120,8 @@ function makeViewer(canvas, onChange) {
     layout(location=0) in vec3 position;
     layout(location=1) in vec3 normal;
     layout(location=2) in vec3 color;
+    layout(location=3) in vec2 texcoord;
+    out vec2 uvOut;
     out vec3 N,C,B,P;
     void main() {
       if(mode<0) {
@@ -105,11 +131,15 @@ function makeViewer(canvas, onChange) {
       }
       int i=gl_VertexID%3;
       B=vec3(i==0?1.:0.,i==1?1.:0.,i==2?1.:0.);
-      C=color; N=normal; P=position;
+      uvOut=texcoord; C=color; N=normal; P=position;
       float depth=6.-dot(E,P);
       gl_Position=vec4(vec2(dot(R,P),dot(U,P))*2.*focus/size,depth-6.,depth);
     }`);
     compile(gl.FRAGMENT_SHADER,`
+    in vec2 uvOut;
+    uniform sampler2D baseMap;
+    uniform int mapped;
+    uniform vec3 tint;
     in vec3 N,C,B,P;
     out vec4 pixel;
     void main() {
@@ -137,7 +167,10 @@ function makeViewer(canvas, onChange) {
       vec3 side=normalize(.87*R+.4*U-.25*E);
       float edge=pow(1.-clamp(dot(n,eye),0.,1.),3.);
       float diffuse=.54+.16*dot(n,U)+.49*max(0.,dot(n,light))+.18*max(0.,dot(n,side));
-      vec3 col=C*diffuse;
+      vec3 albedo=C;
+      if(mapped==1)albedo=tint;
+      if(mapped==2)albedo=tint*texture(baseMap,uvOut).rgb;
+      vec3 col=albedo*diffuse;
       col+=.09*pow(max(0.,dot(n,normalize(eye+light))),18.);
       col+=vec3(.16,.21,.27)*edge*(.8+.55*dot(n,U));
       col+=.13*pow(max(0.,dot(n,side)),5.);
@@ -152,8 +185,10 @@ function makeViewer(canvas, onChange) {
     if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
     gl.useProgram(program);
     buffer=gl.createBuffer();
+    uvBuffer=gl.createBuffer();
+    if(surface)uploadMaps();
     locations={};
-    for(const n of ["R","U","E","size","spread","focus","ground","mode"])
+    for(const n of ["R","U","E","size","spread","focus","ground","mode","mapped","tint"])
       locations[n]=gl.getUniformLocation(program,n);
     if(data) upload();
   }
@@ -168,7 +203,20 @@ function makeViewer(canvas, onChange) {
     gl.drawArrays(gl.TRIANGLES,0,3);
     if(data){
       gl.enable(gl.DEPTH_TEST); gl.uniform1i(l.mode,view);
-      gl.drawArrays(gl.TRIANGLES,0,data.length/stride);
+      if(surface && view===0){
+        gl.bindBuffer(gl.ARRAY_BUFFER,uvBuffer);
+        gl.enableVertexAttribArray(3);
+        gl.vertexAttribPointer(3,2,gl.FLOAT,false,0,0);
+        for(const group of surface.groups){
+          const tex=surface.textures[group.map];
+          gl.uniform1i(l.mapped,tex?2:1);
+          gl.uniform3fv(l.tint,group.tint);
+          if(tex)gl.bindTexture(gl.TEXTURE_2D,tex);
+          gl.drawArrays(gl.TRIANGLES,group.start,group.length);
+        }
+        gl.disableVertexAttribArray(3);
+        gl.uniform1i(l.mapped,0);
+      }else gl.drawArrays(gl.TRIANGLES,0,data.length/stride);
     }
   }
 
@@ -209,6 +257,8 @@ function makeViewer(canvas, onChange) {
       if(a[i+7]>.73&&a[i+8]>.8&&a[i+6]<.45) light=Math.max(1,light);
       const rim=48*(1-nz)**3+23*Math.max(0,-.26*nx+.42*ny+.86*nz)**18;
       const c=n.map((e,j)=>view===2?127.5*(1+e):(a[i+6+j]*255*light+rim)*(view ? .32 : 1));
+      const group=surface && view===0 && surface.byFace[i/27];
+      const tex=group && surface.maps[group.map];
       const xmin=Math.max(0,Math.ceil(Math.min(x0,x1,x2))), xmax=Math.min(width-1,Math.max(x0,x1,x2));
       const ymin=Math.max(0,Math.ceil(Math.min(y0,y1,y2))), ymax=Math.min(height-1,Math.max(y0,y1,y2));
       const edge=view===1 ? .76*Math.max(Math.abs(y1-y2),Math.abs(x2-x1),Math.abs(y0-y2),Math.abs(x0-x2))/Math.abs(den):0;
@@ -222,6 +272,17 @@ function makeViewer(canvas, onChange) {
         const k=y*width+x,z=u*p[2]+v*p[5]+w*p[8];
         if(z<=zbuf[k]) continue;
         zbuf[k]=z;
+        if(group){
+          let offset=0;
+          if(tex){
+            const h=i/27*6,uv=surface.uv;
+            const tx=(u*p[2]*uv[h]+v*p[5]*uv[h+2]+w*p[8]*uv[h+4])/z;
+            const ty=(u*p[2]*uv[h+1]+v*p[5]*uv[h+3]+w*p[8]*uv[h+5])/z;
+            offset=4*(Math.floor((ty-Math.floor(ty))*tex.height)*tex.width+Math.floor((tx-Math.floor(tx))*tex.width));
+          }
+          for(let j=0;j<3;j++)out[4*k+j]=(tex?tex.data[offset+j]:255)*light*group.tint[j]+rim;
+          continue;
+        }
         const wire=Math.min(u,v,w)<edge;
         out[4*k]=wire?115:c[0];out[4*k+1]=wire?229:c[1];out[4*k+2]=wire?236:c[2];
       }
@@ -282,5 +343,5 @@ function makeViewer(canvas, onChange) {
   }
   new ResizeObserver(schedule).observe(canvas);
   schedule();
-  return {set,mode,zoom,fit,reset, sync(state){ ({yaw,pitch,scale,view}=state); schedule(); }};
+  return {material,set,mode,zoom,fit,reset, sync(state){ ({yaw,pitch,scale,view}=state); schedule(); }};
 }

@@ -170,3 +170,37 @@ test('two materials stay assigned, texture payload and per-vertex UVs survive re
     }
   }
 });
+
+const stl=load('optimize','stlText');
+test('binary and ASCII STL round trip. Reject nonfinite coordinates and truncated facets',async()=>{
+  const ascii='solid x\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid x';
+  const input=new TextEncoder().encode(ascii);
+  const m=geo.parse(stl(input.buffer));
+  assert.equal(m.f.length,1);
+  const b=await binarySTL(m).arrayBuffer();
+  assert.deepEqual(geo.parse(stl(b)).v,m.v);
+  assert.throws(()=>stl(b.slice(0,-1)));
+  new DataView(b).setFloat32(96,Infinity,true);
+  assert.throws(()=>stl(b));
+  assert.throws(()=>stl(new TextEncoder().encode(ascii.replace('endloop','vertex 0 2 1')).buffer));
+  assert.throws(()=>stl(new Uint8Array(84).buffer));
+});
+test('only dedicated base color images enter compression, larger results are ignored',async()=>{
+  const g=textured();
+  let calls=0;
+  const run=()=>parseScene(json(g),companions,(doc,b,s)=>packScene(doc,b,s,companions,
+    async()=>[1,1],1,async bytes=>{calls++;return new Uint8Array(bytes.length+1)}));
+  const baseline=await pack(json(g));
+  assert.deepEqual(await (await run()).arrayBuffer(),await baseline.arrayBuffer());
+  assert.equal(calls,1);
+  g.materials[0].normalTexture={index:0};
+  await run();
+  assert.equal(calls,1);
+});
+test('scores and reduction targets are bounded by the selected budget',()=>{
+  assert.equal(autoTarget(20000,8000),40);
+  assert.equal(autoTarget(10,8000),100);
+  assert.equal(autoTarget(100000,1),5);
+  assert.equal(budgetScore(16000,8000),50);
+  assert.equal(budgetScore(5,8000),100);
+});

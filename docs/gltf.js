@@ -1,5 +1,5 @@
 // Static glTF 2 geometry. No URI fetches. Convert into the shared validation pipeline.
-async function readGLTF(file, companions = [], pack) {
+async function readGLTF(file, companions = [], pack, visitPrimitive) {
   const need = (ok, why='Invalid glTF layout') => { if (!ok) throw Error(why); };
   const uint = n => Number.isSafeInteger(n) && n >= 0 && n <= 16777216;
   const at = (list,i) => { need(Array.isArray(list) && uint(i) && i<list.length); return list[i]; };
@@ -85,6 +85,7 @@ async function readGLTF(file, companions = [], pack) {
       const idx=p.indices===undefined?null:accessor(p.indices,false);
       const n=idx?idx.count:pos.count;
       need(n%3===0 && vertices+pos.count<=250000 && (triangles+=n/3)<=250000,'Check triangle layout or split this model.');
+      if(visitPrimitive)visitPrimitive(g,buffers,p,vertices,pos.count);
       for(let i=0;i<pos.count;i++){
         const [x,y,z]=pos.read(i);
         const xyz=[0,1,2].map(k=>m[k]*x+m[k+4]*y+m[k+8]*z+m[k+12]);
@@ -109,7 +110,7 @@ async function readGLTF(file, companions = [], pack) {
   return rows.join('\n');
 }
 // Rebuild a single static scene. Never infer UVs from the flattened OBJ preview.
-async function packScene(g, buffers, seen, files, inspect, ratio=1) {
+async function packScene(g, buffers, seen, files, inspect, ratio=1, optimizeImage) {
   if(!Number.isFinite(ratio)||ratio<.05||ratio>1)throw Error('Invalid simplification target.');
   let triangles=0;
   const limit=12*1024*1024;
@@ -152,6 +153,15 @@ async function packScene(g, buffers, seen, files, inspect, ratio=1) {
     return new Uint8Array(b.buffer,b.byteOffset+off,v.byteLength);
   }
   const uriError='Select exactly one matching local PNG or JPEG with the scene. No paths or remote URLs.';
+  // Only resize dedicated color images. A shared normal/ORM map must remain byte-exact.
+  const colorImages=new Set(),protectedImages=new Set();
+  for(const mat of out.materials??[]){
+    const p=mat.pbrMetallicRoughness??{};
+    for(const slot of [p.baseColorTexture,p.metallicRoughnessTexture,mat.normalTexture,mat.occlusionTexture,mat.emissiveTexture]){
+      if(slot)(slot===p.baseColorTexture?colorImages:protectedImages).add(get(out.textures,slot.index).source);
+    }
+  }
+  let imageIndex=0;
   for(const image of out.images??[]){
     let bytes,type=image.mimeType;
     if(image.bufferView!==undefined){
@@ -173,6 +183,11 @@ async function packScene(g, buffers, seen, files, inspect, ratio=1) {
     check(type==='image/png'?bytes[0]===137&&bytes[1]===80:bytes[0]===255&&bytes[1]===216);
     const [w,h]=await inspect(bytes,type);
     check((pixels+=w*h)<=64e6,'Texture pool exceeds 64 megapixels.');
+    if(optimizeImage && colorImages.has(imageIndex) && !protectedImages.has(imageIndex)){
+      const candidate=await optimizeImage(bytes,type,w,h);
+      if(candidate && candidate.length<bytes.length)bytes=candidate;
+    }
+    imageIndex++;
     delete image.uri;image.mimeType=type;image.bufferView=put(bytes);
   }
   for(const t of out.textures??[]){
