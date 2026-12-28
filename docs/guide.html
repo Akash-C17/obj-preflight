@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Pack glTF into GLB with textures or reduce OBJ triangles | MeshPilot</title>
+<meta name="description" content="Try a textured GLB export, batch optimize game props or preview WebP compression locally. Free examples for Blender, Roblox Studio, Unity and Unreal.">
+<style>
+*{box-sizing:border-box}body{margin:0 auto;background:#11161c;color:#eef3f6;font:16px/1.6 system-ui,sans-serif;max-width:1070px;padding:3vw max(20px,4vw)}
+a{color:#77e6c4;text-underline-offset:4px}nav,header{display:flex;align-items:center;justify-content:space-between;gap:18px}
+nav{border-bottom:1px solid #36424e;padding-bottom:20px}strong{color:#91e7ca}header{padding:52px 0}h1{font-size:clamp(35px,5vw,63px);line-height:1.03;letter-spacing:-.045em;margin:15px 0}p{color:#bdc8d4;max-width:55ch}
+.cta{display:inline-block;background:#85edcb;color:#122620;font-weight:700;padding:12px 20px;border-radius:9px;text-decoration:none;margin-top:10px}
+svg{width:36%;flex-shrink:0}section{border-top:1px solid #36424e;padding:28px 0;display:grid;grid-template-columns:2fr 3fr;gap:24px}
+h2{margin:0;font-size:24px;line-height:1.25;letter-spacing:-.03em}small{display:block;letter-spacing:.1em;color:#85edcb;font:700 12px monospace;margin-bottom:12px}
+ol{margin:0;padding-left:20px}li{margin:0 0 10px;color:#ced6df}footer{margin:24px 0}
+@media(max-width:680px){section{grid-template-columns:1fr}header{flex-direction:column-reverse;align-items:flex-start;padding:30px 0}svg{width:160px}}
+</style>
+<nav><strong>MeshPilot / Field guide</strong><a href="https://github.com/maisamakife1-ai/obj-preflight">GitHub</a></nav>
+<header><div><small>LOCAL PROCESSING · FREE AND OPEN SOURCE</small>
+<h1>Will the lighter model still look right?</h1>
+<p>Compare a 3D prop, package a textured scene or inspect a compressed image. Start with a built-in example. Your files stay on your device.</p>
+<a class="cta" href="./index.html">Open MeshPilot →</a></div>
+<svg viewBox="0 0 320 300" role="img" aria-label="Illustration of a checkerboard texture on a beveled tile">
+<defs><pattern id="grid" width="80" height="80" patternUnits="userSpaceOnUse"><rect width="80" height="80" fill="#163449"/><path d="M0 0H40V40H0ZM40 40H80V80H40Z" fill="#70e2bf"/></pattern></defs>
+<path d="M16 140l144 80 144-80v24l-144 80-144-80Z" fill="#2d756b"/><path d="M160 220l144-80v24l-144 80Z" fill="#194438"/>
+<g transform="matrix(.9 .5 -.9 .5 160 60)"><rect width="160" height="160" fill="url(#grid)" stroke="#93ffe0"/><circle cx="80" cy="80" r="32" fill="#ffb272"/></g></svg></header>
+<section id="glb"><div><small>01 / BLENDER</small><h2>Pack glTF with textures into one GLB</h2></div>
+<ol><li>Open <b>Examples → GLB lab</b>. Choose <b>Pack source GLB</b> and save the file. The workbench shows geometry only.</li>
+<li>Import the GLB in Blender, switch to Material Preview and check both sides of the tile for the mint squares and orange center.</li>
+<li>For your own static scene, select the glTF, BIN and matching PNG or JPEG files at once. Use plain local filenames. Packing keeps the original triangles and ignores edits to the preview.</li></ol></section>
+<section id="props"><div><small>02 / GAME PROPS</small><h2>Check the silhouette before cutting triangles</h2></div>
+<ol><li>Choose Pip under Examples. Set the Mobile preset and click Preview. Compare the antenna in both views. Move the comparison slider and rotate the right model.</li>
+<li>Choose a Roblox, Unity or Unreal profile, then set your own triangle budget. These presets are estimates. Measure performance in your engine.</li>
+<li>Try Batch ZIP on several props. Optimize originals applies a common target. Check actual counts in the manifest. OBJ copies omit materials and UVs.</li></ol></section>
+<section id="webp"><div><small>03 / TEXTURE LAB</small><h2>Check the cost of smaller textures</h2></div>
+<ol><li>Open Texture lab. Set the maximum edge to 1024 and quality to 82%. Choose Compare WebP. Move the slider over the small grid labels.</li>
+<li>Try a lower quality and compare again. File size can drop while decoded GPU memory stays the same. Reduce dimensions to lower the RGBA8 estimate.</li></ol></section>
+<footer><a href="./index.html">Try the examples</a> · <a href="https://github.com/maisamakife1-ai/obj-preflight/releases/latest">Offline release</a> · <a href="https://github.com/maisamakife1-ai/obj-preflight/discussions">Discussions</a></footer>
+</html>
