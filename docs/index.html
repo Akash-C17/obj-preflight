@@ -4,16 +4,31 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="Inspect GLB, glTF and Wavefront OBJ meshes, repair invalid faces, reduce triangles, build LODs and check textures. Free, open source, and local to your browser.">
+<meta name="description" content="Pack static glTF with textures into GLB, compare WebP quality and batch simplify OBJ meshes offline. Free, open source, and local to your browser.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; img-src blob: data:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>MeshPilot — OBJ Preflight</title>
-<link rel="stylesheet" href="theme.css?v=0.3.0">
+<title>MeshPilot · Free GLB packer, mesh optimizer and texture comparison</title>
+<link rel="stylesheet" href="theme.css?v=0.4.0">
+<style>
+#stage.split #before{width:var(--share,50%)}
+#stage.split #view{left:var(--share,50%);width:calc(100% - var(--share,50%))}
+#stage.wipe img{position:absolute;width:90%;height:74%;object-fit:contain}
+.wipe #texture{clip-path:inset(0 calc(100% - var(--share)) 0 0)}
+#encoded{clip-path:inset(0 0 0 var(--share))}
+#divider{position:absolute;top:12%;bottom:12%;width:2px;left:var(--share);background:var(--mint)}
+#splitControl{display:block;margin-top:14px}
+#splitControl input{margin-bottom:9px}
+#tip{line-height:1.5;border-left:2px solid var(--mint);padding-left:10px}
+#gpu{font-variant-numeric:tabular-nums}
+#glb,#testWebP{margin-top:10px}
+#stage.wipe #legend{top:16%}
+#content{overflow-wrap:anywhere}
+</style>
 </head>
 <body>
 <svg aria-hidden="true" style="position:absolute;width:0;height:0"><symbol id="i-lock" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3"/></symbol><symbol id="i-help" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0 M9 9a3 3 0 1 1 4 3c-1 0-1 1-1 2 M12 17v.2"/></symbol><symbol id="i-git" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M9 22v-4c-3 1-4 0-5-2l-1-1 M15 22v-4c0-1-.3-2-1-2 4-.6 7-2 7-7 0-1-.5-2-1.5-3 .4-1 .4-2 0-4-1.7 0-3 1-4 1.6a13 13 0 0 0-7 0C7 2.6 6 2 4.5 2c-.5 2-.5 3 0 4C3.5 7 3 8 3 9c0 5 3 6.4 7 7-.7.4-1 1-1 2"/></symbol><symbol id="i-upload" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M12 16V3m-5 5 5-5 5 5M3 14v5q0 2 2 2h14q2 0 2-2v-5"/></symbol><symbol id="i-download" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M12 3v13m-5-5 5 5 5-5M3 15v4q0 2 2 2h14q2 0 2-2v-4"/></symbol><symbol id="i-frame" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M9 9h6v6H9z"/></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M4 12h16M12 4v16"/></symbol><symbol id="i-minus" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M4 12h16"/></symbol><symbol id="i-cube" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10"/></symbol><symbol id="i-wire" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10M3 17l9-15 9 15M3 17h18"/></symbol><symbol id="i-sphere" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M2 12h20M12 2c6 7 6 13 0 20-6-7-6-13 0-20"/></symbol><symbol id="i-orbit" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M7 7c-8 2-7 10 5 10s13-8 5-10M4 13l2 4-4 1"/></symbol><symbol id="i-layers" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol><symbol id="i-file" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 4h5"/></symbol><symbol id="i-box" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M3 8v13h18V8M2 3h20v5H2zM9 12h6"/></symbol><symbol id="i-tune" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M3 6h3m4 0h11M3 12h10m4 0h4M3 18h5m4 0h9M6 4h4v4H6zM13 10h4v4h-4zM8 16h4v4H8z"/></symbol><symbol id="i-undo" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M4 4v6h6 M4 10a8 8 0 1 1 1 7"/></symbol><symbol id="i-tool" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M20 2l-5 5 2 2 5-5c1 5-2 9-7 8L6 21a3 3 0 0 1-4-4l9-9c-1-5 4-8 9-6"/></symbol><symbol id="i-reduce" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M3 20 12 4l9 16z M8 12h8l-4 8z"/></symbol><symbol id="i-close" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M5 5l14 14M5 19 19 5"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M7.5 12l3 3 6-6"/></symbol><symbol id="i-alert" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M12 3 2 21h20ZM12 9v5m0 3v.3"/></symbol><symbol id="i-image" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M3 3h18v18H3zM3 17l6-6 4 4 3-3 5 5M14 7h1v1h-1z"/></symbol></svg>
 <header>
  <div class="brand"><svg viewBox="0 0 40 40" width="36" height="36" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 2 37 12v17l-17 9L3 29V12Z M3 12l17 10 17-10M20 22v16M3 29l8-12L20 2l9 15 8 12M11 17l9 21 9-21"/></svg>MeshPilot</div>
- <span class="version">0.3</span>
+ <span class="version">0.4</span>
  <div class="spacer"></div>
  <span class="local" title="MeshPilot processes files in this browser. Assets are never sent to a server."><i data-i="lock"></i>Local processing</span>
  <button id="guide" class="quiet" aria-label="Help and Blender add-on"><i data-i="help"></i><span>Guide</span></button>
@@ -27,7 +42,7 @@
    <canvas id="before" hidden aria-label="Source model"></canvas>
    <div id="legend" hidden><span id="leftCount"></span><span id="rightCount"></span></div>
    <canvas id="view" aria-label="Drag to orbit, pinch or scroll to zoom. Double click to reset."></canvas>
-   <div class="picture" hidden id="picture"><img id="texture" alt="Selected texture"></div>
+   <div class="picture" hidden id="picture"><img id="texture" alt="Selected texture"><img id="encoded" hidden alt="Compressed WebP"><span id="divider" hidden></span></div>
    <div class="identity"><div class="titleRow"><b id="assetName"></b><span class="chip" id="sample">Sample</span></div><div id="subname"></div></div>
    <div class="cam" id="cam">
     <button aria-label="Reset camera" title="Reset camera" id="home"><i data-i="frame"></i></button>
@@ -46,7 +61,7 @@
    <div class="bar"><h2>Assets <span id="count" class="chip">1</span></h2><div class="spacer"></div>
     <button id="samples" class="link"><i data-i="layers"></i>Examples</button>
     <button id="report" class="link" title="Download a JSON report for all assets"><i data-i="file"></i>Report</button>
-    <button id="batch" class="link" title="Export all mesh previews together"><i data-i="box"></i>Batch ZIP</button>
+    <button id="batch" class="link" title="Optimize a batch or export current previews"><i data-i="box"></i>Batch ZIP</button>
    </div>
    <div class="shelf" id="shelf">
     <div id="items"></div>
@@ -63,6 +78,12 @@
     <div class="pair"><label for="limit" id="limitText">Triangle budget</label><input type="number" id="limit" min="1" max="99999999" step="1" value="20000"></div>
     <div class="meter"><div id="meter"></div></div>
     <div class="pair mini"><span id="usage"></span><span id="headroom"></span></div>
+   </div>
+   <div class="block"><h3>Next step</h3>
+    <p id="tip" class="micro"></p><p id="gpu" class="micro"></p>
+    <label id="splitControl" hidden>Comparison split <output id="share" for="split">50%</output>
+     <input type="range" min="20" max="80" value="50" id="split"></label>
+    <button class="secondary wide" id="glb" hidden>Pack source GLB</button>
    </div>
    <div class="block health">
     <div class="pair"><h3 id="healthTitle">Mesh checks</h3><span id="status"></span></div>
@@ -81,6 +102,8 @@
    <div class="block" id="imageTools" hidden><h3>Resize texture</h3><p class="micro">The longest side will fit the selected pixel budget. Original proportions are preserved. PNG is lossless. WebP quality affects file size, not GPU memory.</p>
     <div class="pair recipe"><label for="quality">WebP quality</label><output id="qualityValue">82%</output></div>
     <input type="range" id="quality" min="1" max="100" value="82">
+    <button id="testWebP" class="secondary wide">Compare WebP</button>
+    <p class="micro" id="codec"></p>
     <button id="compress" class="wide secondary">Compress WebP</button><p class="micro" id="sizeResult"></p></div>
   </div>
   <div class="save">
@@ -93,11 +116,11 @@
 <div id="toast" role="status" hidden></div>
 <div id="drag" hidden>Drop meshes or textures to inspect</div>
 <noscript>Enable JavaScript for the local 3D viewer, or use the Python CLI.</noscript>
-<script src="geometry.js?v=0.3.0"></script>
-<script src="model.js?v=0.3.0"></script>
-<script src="viewer.js?v=0.3.0"></script>
-<script src="io.js?v=0.3.0"></script>
-<script src="gltf.js?v=0.3.0"></script>
-<script src="app.js?v=0.3.0"></script>
+<script src="geometry.js?v=0.4.0"></script>
+<script src="model.js?v=0.4.0"></script>
+<script src="viewer.js?v=0.4.0"></script>
+<script src="io.js?v=0.4.0"></script>
+<script src="gltf.js?v=0.4.0"></script>
+<script src="app.js?v=0.4.0"></script>
 </body>
 </html>
