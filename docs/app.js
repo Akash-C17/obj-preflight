@@ -15,7 +15,11 @@ function icon(name){
   return node;
 }
 document.querySelectorAll('i[data-i]').forEach(i=>i.replaceWith(icon(i.dataset.i)));
-const viewer=makeViewer($('view'));
+let original, cameraState;
+const viewer=makeViewer($('view'),state=>{
+  cameraState=state;
+  if(original && !$('before').hidden) original.sync(state);
+});
 const assets=[], profiles={Roblox:[20000,1024],Unity:[40000,2048],Unreal:[80000,4096],Godot:[30000,2048]};
 let current, busy=false, notice, dragLevel=0, limits=[...profiles.Roblox];
 const mesh=a=>a.preview||a.source;
@@ -108,13 +112,17 @@ function cards(){
 function batchMeshes(){return assets.filter(a=>!a.url&&(!a.sample||assets.every(x=>x.sample)))}
 function choose(a){
   current=a;cards();
+  comparison(false);
+  $('compare').hidden=!a.preview;
+  $('sizeResult').textContent=a.compression?.summary||'';
+  $('recipe').value=a.recipe||'50';
   const pic=!!a.url;
   for(const s of ['view','cam','orbit','modes','optimize'])$(s).hidden=pic;
   $('picture').hidden=$('imageTools').hidden=!pic;
   if(pic)$('texture').src=a.url;else{$('texture').removeAttribute('src');viewer.set(mesh(a))}
   $('sample').hidden=!a.sample;
   $('assetName').textContent=a.name;
-  $('subname').textContent=pic?'Texture · '+mb(a.bytes):a.preview?a.note:'Wavefront OBJ'+(a.bytes?' · '+mb(a.bytes):'');
+  $('subname').textContent=pic?'Texture · '+mb(a.bytes):a.preview?a.note:(a.format||'Wavefront OBJ')+(a.bytes?' · '+mb(a.bytes):'');
   $('limitText').textContent=pic?'Max edge (px)':'Triangle budget';
   $('saveText').textContent=pic?'Export PNG':'Export OBJ';
   $('exportNote').textContent=pic?'Resizes a copy · No upscaling':'Geometry only · No UVs, materials or colors';
@@ -146,7 +154,7 @@ function update() {
   $('usage').textContent=+(100*amount/limit).toFixed(1)+'% used';
   $('headroom').textContent=fmt(Math.abs(amount-limit))+(pic?' px':' tris')+(amount>limit?' over':' left');
   $('checks').replaceChildren();
-  $('clean').hidden=pic||!m.issues.length;
+  $('clean').hidden=pic||!!a.preview;
   $('healthTitle').textContent=pic?'Texture checks':'Mesh checks';
   if(pic){
     metrics([['Width',fmt(a.width)],['Height',fmt(a.height)],['RGBA8 est.',mb(a.width*a.height*4)]]);
@@ -163,6 +171,7 @@ function update() {
     }
     $('lod').disabled=$('preview').disabled=a.source.f.length>100000;
     if($('preview').disabled)$('effect').textContent='Reduction supports up to 100,000 triangles. Use Blender for larger models.';
+    if(a.recipe==='budget')fitBudget();
     showTarget();
   }
   const bad=amount>limit||(!pic&&m.issues.length);
@@ -175,15 +184,30 @@ function showTarget(){
   $('estimate').textContent='~'+fmt(Math.round(current.source.f.length*n/100))+' tris';
   $('ratio').style.background='linear-gradient(90deg,var(--mint) '+p+'%,#353c45 '+p+'%)';
 }
-$('ratio').oninput=showTarget;
+$('ratio').oninput=()=>{current.recipe=$('recipe').value='custom';current.ratio=+$('ratio').value;showTarget()};
+$('recipe').onchange=()=>{
+  const value=current.recipe=$('recipe').value;
+  if(value==='budget') fitBudget();
+  else if(value!=='custom') $('ratio').value=value;
+  current.ratio=+$('ratio').value;
+  showTarget();
+};
+function fitBudget(){
+  const pct=100*limits[0]/current.source.f.length;
+  $('ratio').value=Math.max(5,Math.min(100,5*Math.floor(pct/5)));
+}
 $('preset').onchange=()=>{const p=profiles[$('preset').value];if(p)limits=[...p];update()};
 $('limit').onchange=()=>{let n=$('limit').valueAsNumber;if(n>0&&n<=99999999&&Number.isInteger(n)){
   limits[current.url?1:0]=n;$('preset').value='Custom'}else toast('Enter a positive whole number up to 99,999,999.');update()};
 $('clean').onclick=()=>{
-  const a=current;a.preview=Geo.clean(a.source);a.note='Cleaned · '+fmt(a.source.unused)+' unused positions removed';choose(a);
-  toast('Clean preview ready. Invalid and duplicate faces are excluded.');
+  const a=current, fixed=Geo.repair(a.source);
+  if(!fixed.f.length)return toast('No usable geometry remains.');
+  a.preview=fixed;
+  a.note='Repaired · '+fmt(a.source.v.length-fixed.v.length)+' positions removed · '+fmt(a.source.removed+a.source.f.length-fixed.f.length)+' faces skipped';
+  choose(a);
+  toast('Exact positions welded. Check seams and double-sided faces before export.');
 };
-$('restore').onclick=()=>{current.preview=null;current.note='';current.ratio=50;choose(current)};
+$('restore').onclick=()=>{current.preview=null;current.note='';current.ratio=50;current.recipe='50';choose(current)};
 $('preview').onclick=()=>run('Reducing geometry…',async()=>{
   const a=current,n=+$('ratio').value;a.preview=await job('reduce',a.source,n/100);a.ratio=n;
   const diff=a.source.f.length-a.preview.f.length;
@@ -202,6 +226,9 @@ function addFiles(files){
   if(!files.length||busy)return;
   run('Reading files locally…',async()=>{
     let failures=[],first=null;
+    const companions=files.filter(f=>/\.bin$/i.test(f.name));
+    files=files.filter(f=>!/\.bin$/i.test(f.name));
+    if(!files.length)throw Error('Select a .gltf together with its .bin file.');
     const hadSamplesOnly=assets.every(a=>a.sample);
     let tri=assets.reduce((n,a)=>n+(a.source?.f.length||0),0);
     let vert=assets.reduce((n,a)=>n+(a.source?.v.length||0),0);
@@ -213,8 +240,10 @@ function addFiles(files){
       try{
         if(file.size>12*1024*1024)throw Error('File exceeds 12 MiB.');
         const a={name,bytes:file.size};
-        if(/\.obj$/i.test(name)){
-          const text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+        if(/\.(obj|glb|gltf)$/i.test(name)){
+          const scene=/\.(glb|gltf)$/i.test(name);
+          if(scene)a.format='glTF 2 · Static geometry';
+          const text=scene?await readGLTF(file,companions):new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
           a.source=await job('parse',text);
           if(tri+a.source.f.length>400000||vert+a.source.v.length>500000)
             throw Error('Too much geometry in this session. Remove a mesh.');
@@ -223,7 +252,7 @@ function addFiles(files){
           Object.assign(a,await IO.image(file));
           if(pixels+a.width*a.height>64e6){IO.release(a.url);throw Error('Texture pool full. Remove an image.')}
           pixels+=a.width*a.height;
-        }else throw Error('Choose an OBJ, PNG, JPEG or WebP file.');
+        }else throw Error('Choose an OBJ, GLB, glTF, PNG, JPEG or WebP file.');
         if(!first){
           if(hadSamplesOnly) for(const old of assets.splice(0))if(old.url)IO.release(old.url);
           first=a;
@@ -247,11 +276,14 @@ window.addEventListener('drop',e=>{
 
 function report(){
   return JSON.stringify({profile:$('preset').value,triangleBudget:limits[0],maxImageEdge:limits[1],assets:assets.map(a=>
-    a.url?{name:a.name,width:a.width,height:a.height,rgba8Bytes:a.width*a.height*4,overBudget:Math.max(a.width,a.height)>limits[1]}:
+    a.url?{name:a.name,width:a.width,height:a.height,sourceBytes:a.bytes,lastWebP:a.compression,rgba8Bytes:a.width*a.height*4,overBudget:Math.max(a.width,a.height)>limits[1]}:
       {name:a.name,sample:!!a.sample,sourceVertices:a.source.v.length,usableTriangles:a.source.f.length,sourceFindings:a.source.issues,
-       previewTriangles:mesh(a).f.length,previewVertices:mesh(a).v.length,estimatedBufferBytes:memory(mesh(a)),overBudget:mesh(a).f.length>limits[0]})},null,2);
+       operation:a.note||'Source',sourceBufferBytes:memory(a.source),previewTriangles:mesh(a).f.length,previewVertices:mesh(a).v.length,estimatedBufferBytes:memory(mesh(a)),overBudget:mesh(a).f.length>limits[0]})},null,2);
 }
-$('report').onclick=()=>download('meshpilot-report.json',report(),'application/json');
+$('report').onclick=()=>dialog('Performance report',
+  el('p','All open assets. Includes filenames and estimated memory, not measured FPS.'),
+  action('Download readable report (.txt)',()=>download('meshpilot-performance.txt',performanceText())),
+  action('Download data (.json)',()=>download('meshpilot-report.json',report(),'application/json')));
 function confirmSave(title,description,label,fn) {
   const actions=el('div',null,'actions');
   actions.append(action('Cancel',()=>{},'secondary'),action(label,()=>run('Preparing download…',fn),'primary'));
@@ -289,9 +321,9 @@ $('guide').onclick=()=>{
   const links=el('p');
   links.append(link('Blender add-on',base+'/blob/main/meshpilot_blender.py'),' · ',link('CLI & documentation',base+'#readme'),' · ',link('Contribute',base+'/contribute'));
   dialog('MeshPilot · OBJ Preflight',
-    el('h3','Inspect a mesh'),el('p','Drop up to 24 local OBJ files or textures, 12 MiB each. Drag to orbit, pinch or scroll to zoom, double-click to reset. Use Examples to try a mesh with broken faces.'),
+    el('h3','Inspect a mesh'),el('p','Drop up to 24 local OBJ, GLB, glTF or image files, 12 MiB each. Drag the preview on the right in comparison mode. In single view, drag to orbit, pinch or scroll to zoom, double-click to reset. Select matching .bin files with glTF. Static glTF 2 triangles only. No external downloads, skins, animation, materials or compressed meshes. Findings refer to converted geometry.'),
     el('h3','Check a budget'),el('p','Target profiles are editable starting estimates for one asset, not engine requirements. Change the number to use a custom limit. Buffer estimates assume 32 bytes per vertex and 12 per triangle. Images use 4 bytes per pixel before compression or mipmaps. No FPS prediction.'),
-    el('h3','Optimize a copy'),el('p','The viewport skips broken and duplicate faces. Clean geometry also removes unused positions. Preview reduces the source by spatial clustering. Check thin surfaces and seams. Reset restores the initial view. Export copies geometry only.'),
+    el('h3','Optimize a copy'),el('p','The viewport skips broken and duplicate faces. Auto repair welds identical positions and removes unused vertices. It can join seams. Preview always starts from the original. Fit budget is approximate, with a minimum target of 5%. Preview reduces the source by spatial clustering. Check thin surfaces and seams. Reset restores the initial view. Export copies geometry only.'),
     el('h3','Privacy and limits'),el('p','No asset uploads or analytics. Reports include local filenames. Textures are inspected separately. Up to 250,000 triangles and positions per mesh, 256 corners per face, 100,000 triangles for reduction and 32 megapixels per image.'),
     links);
 };
@@ -312,4 +344,49 @@ async function textureExample(){
   if(!png||assets.length>=24)return toast('Remove an asset or import a texture instead.');
   const item={name:'Texture-grid.png',bytes:png.size,sample:true,...await IO.image(png)};
   assets.push(item);choose(item);
+}
+
+function comparison(active){
+  $('stage').classList.toggle('split',active);
+  $('legend').hidden=$('before').hidden=!active;
+  $('compare').setAttribute('aria-pressed',active);
+  $('compare').textContent=active?'Exit comparison':'Compare side by side';
+  $('orbit').hidden=active||!!current.url;
+  if(!active){if(original)original.set(null);return;}
+  if(!original)original=makeViewer($('before'));
+  original.set(current.source);
+  original.sync(cameraState);
+  $('leftCount').textContent='Source · '+fmt(current.source.f.length);
+  $('rightCount').textContent='Preview · '+fmt(mesh(current).f.length);
+}
+$('compare').onclick=()=>comparison($('before').hidden);
+$('quality').oninput=()=>$('qualityValue').textContent=$('quality').value+'%';
+$('compress').onclick=()=>run('Encoding WebP…',async()=>{
+  const a=current, quality=+$('quality').value;
+  const file=await IO.resize(a.url,limits[1],'image/webp',quality/100);
+  const summary=mb(a.bytes)+' → '+mb(file.size)+' · '+(file.size<a.bytes?
+    (100-100*file.size/a.bytes).toFixed(1)+'% smaller':'No size savings');
+  a.compression={bytes:file.size,quality,maxEdge:limits[1],summary};
+  $('sizeResult').textContent=summary;
+  toast(summary);
+  download(stem(a)+'-q'+quality+'.webp',file);
+});
+function performanceText(){
+  const r=JSON.parse(report());
+  const rows=['MeshPilot 0.3 | Asset performance report',r.profile+' · '+fmt(r.triangleBudget)+' triangles / '+fmt(r.maxImageEdge)+' px per asset',
+    'Estimates only. No frame times measured. Textures assume RGBA8 without mipmaps.'];
+  for(const a of r.assets){
+    rows.push('',JSON.stringify(a.name)+'  |  '+(a.overBudget?'OVER BUDGET':'Within budget'));
+    if(a.width){
+      rows.push(a.width+' × '+a.height+' · '+mb(a.rgba8Bytes)+' decoded');
+      if(a.lastWebP)rows.push('Last WebP export: '+a.lastWebP.summary);
+      if(a.overBudget)rows.push('Resize to '+r.maxImageEdge+' px on the long side.');
+    }else{
+      rows.push(a.operation,fmt(a.usableTriangles)+' → '+fmt(a.previewTriangles)+' usable triangles',
+        mb(a.sourceBufferBytes)+' → '+mb(a.estimatedBufferBytes)+' estimated buffers');
+      for(const f of a.sourceFindings)rows.push('Input: '+f.type+' × '+f.count);
+      if(a.overBudget)rows.push('Reduce by at least '+fmt(a.previewTriangles-r.triangleBudget)+' more triangles.');
+    }
+  }
+  return rows.join('\n');
 }

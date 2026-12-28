@@ -160,3 +160,15 @@ aside{border-left:none;border-top:1px solid var(--hair)}
 .modes button{padding:0 7px}
 h2{font-size:14px}
 }
+
+/* Split camera: the preview drives both views. */
+#before,.split #view{position:absolute;top:0;width:50%;height:100%}
+#before{left:0;pointer-events:none}
+.split #view{left:50%;border-left:1px solid var(--mint)}
+#legend{position:absolute;top:22%;left:0;right:0;z-index:2;display:flex;justify-content:space-around;pointer-events:none}
+#legend span{background:#10161ee8;color:white;padding:5px 9px;border-radius:6px;font:600 11px system-ui}
+#legend span:last-child{color:var(--mint)}
+.recipe,#compare,#compress{margin-top:12px}
+#compare[aria-pressed=true]{color:var(--mint)}
+#quality{width:100%;accent-color:var(--mint)}
+@media(max-width:560px){#legend span{font-size:10px;padding:4px}}

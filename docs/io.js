@@ -143,7 +143,7 @@ const IO = (() => {
       return {width,height,url};
     } catch (e) { release(url); throw e; }
   }
-  async function resize(url,maxEdge) {
+  async function resize(url,maxEdge,type="image/png",quality=0.82) {
     if (!Number.isInteger(maxEdge) || maxEdge<1) throw Error('Choose a positive size.');
     const img=await decode(url), w=img.naturalWidth, h=img.naturalHeight;
     const scale=Math.min(1,maxEdge/Math.max(w,h));
@@ -156,9 +156,9 @@ const IO = (() => {
     ctx.drawImage(img,0,0,cv.width,cv.height);
     return new Promise((resolve,reject)=>cv.toBlob(result=>{
       cv.width=cv.height=1;
-      if (result) resolve(result);
+      if (result && result.type===type) resolve(result);
       else reject(Error('Texture encoding failed.'));
-    },'image/png'));
+    },type,quality));
   }
   return {zip,image,resize,release};
 })();

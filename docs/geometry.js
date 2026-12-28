@@ -262,5 +262,16 @@ const Geo = (() => {
     }
     return lines.join('\n')+'\n';
   }
-  return {parse,clean,reduce,obj};
+  // Weld exact positions only. Preserve color correspondence through clean().
+  function repair(source) {
+    const ids=new Map();
+    const map=source.v.map((p,i)=>{
+      if(!finite(p)) return i;
+      const key=p.join(',');
+      if(!ids.has(key)) ids.set(key,i);
+      return ids.get(key);
+    });
+    return clean({...source,f:source.f.map(face=>face.map(i=>map[i]))});
+  }
+  return {parse,clean,reduce,obj,repair};
 })();

@@ -1,5 +1,5 @@
 // MeshPilot. Coordinates are normalized only in this preview, never in exported files.
-function makeViewer(canvas) {
+function makeViewer(canvas, onChange) {
   const gl = canvas.getContext("webgl2", {alpha:false, antialias:true});
   const ctx = gl ? null : canvas.getContext("2d");
   const clamp = (x,a,b) => Math.max(a,Math.min(x,b));
@@ -29,7 +29,7 @@ function makeViewer(canvas) {
     camera();
     if(gl) hardware(); else software();
   }
-  function schedule() { if(!frame) frame=requestAnimationFrame(draw); }
+  function schedule() { onChange?.({yaw,pitch,scale,view}); if(!frame) frame=requestAnimationFrame(draw); }
   function interact() {
     if(!gl) {
       clearTimeout(settle);
@@ -282,5 +282,5 @@ function makeViewer(canvas) {
   }
   new ResizeObserver(schedule).observe(canvas);
   schedule();
-  return {set,mode,zoom,fit,reset};
+  return {set,mode,zoom,fit,reset, sync(state){ ({yaw,pitch,scale,view}=state); schedule(); }};
 }
