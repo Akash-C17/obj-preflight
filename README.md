@@ -8,8 +8,17 @@ Inspect an export, find bad faces and make lighter geometry copies. MeshPilot in
 
 1. Orbit **Pip**, the sample robot. Switch to Wireframe or Normals. Set a smaller triangle budget to see how far the model is over target.
 2. Choose **Preview** to compare the estimated and actual triangle count. **Reset** restores the source. **LOD pack** exports geometry at full detail and roughly 50% and 25%, with a manifest showing actual counts.
-3. Under **Examples**, open the repair lab to inspect invalid and duplicate faces. Try **Clean geometry** to remove unused positions. The viewer already skips unusable faces.
-4. Drop in local OBJ files, PNGs, JPEGs or WebPs. Use **Report** for the asset list and findings or **Batch ZIP** to collect mesh previews. Select an image to check dimensions and save a resized PNG. Images are checked separately from meshes.
+3. Under **Examples**, open the repair lab to inspect invalid and duplicate faces. Try **Auto repair** to weld identical positions and remove unused positions. The viewer already skips unusable faces.
+4. Drop in local OBJ, GLB or glTF files, PNGs, JPEGs or WebPs. Use **Report** for the asset list and findings or **Batch ZIP** to collect mesh previews. Select an image to check dimensions and save a resized PNG. Images are checked separately from meshes.
+
+### Compare a lighter copy
+
+Pick **Mobile** (25%), **Balanced** (50%), **Detail** (80%) or **Fit budget** and click **Preview**. Choose **Compare side by side** and drag the right view to rotate both. The left view shows the source after invalid faces were filtered. Fit budget rounds down to a 5% step with a 5% minimum. Check the actual count before shipping.
+
+- **GLB and glTF 2.0** · Import static triangle scenes with float positions. Choose a matching local .bin alongside a .gltf, or use embedded data. No network requests for missing files. Use plain uncompressed files without required extensions, sparse data, morph targets, skins or animations. Only geometry is imported. Exports are OBJ, with no materials, UVs or scene hierarchy. The Python CLI remains OBJ-only.
+- **Auto repair** · Exact welding can join seams. Reversed duplicate faces may be intentional. Check the preview before saving. Repair and simplification each start from the source. To simplify a welded mesh, export and reopen it first.
+- **Textures** · Use **Compress WebP** to export a resized copy at the chosen quality in supported browsers. Compare the actual file sizes. For lossless encoding use PNG.
+- **Report** · Save a readable text summary or JSON for all open assets. Size estimates describe geometry buffers and decoded pixels, without measuring FPS. Reports contain filenames.
 
 Prefer to work offline? Extract the source ZIP and open `docs/index.html` in a modern desktop browser. Keep the files together. With a local file URL, processing runs on the main thread, so large reductions may briefly pause the interface.
 
@@ -103,7 +112,7 @@ Estimates count n−2 triangles per index-valid face, including duplicates and d
 
 ## Contribute
 
-Run `python -m unittest -v` from the project root for CLI tests. Run `node test_geometry.cjs` with a modern Node.js for the browser geometry tests.
+Run `python -m unittest -v` from the project root for CLI tests. Run `node test_geometry.cjs` and `node docs/test_formats.cjs` with a modern Node.js for the browser geometry tests.
 
 [Follow the contributor guide](CONTRIBUTING.md) to run the tests and find the right function. A tiny, original OBJ that reproduces an unexpected result is especially helpful. Keep private assets out of reports.
 
