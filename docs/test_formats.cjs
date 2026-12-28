@@ -46,4 +46,14 @@ test('weld duplicate triangle across split indices without modifying input',()=>
  const r=geo.repair(m);
  assert.equal(m.f.length,2);assert.equal(r.f.length,1);assert.equal(r.v.length,3);
 });
+test('non-indexed triangle primitives use sequential positions and reject incomplete triangles',async()=>{
+ const g=structuredClone(scene);
+ delete g.meshes[0].primitives[0].indices;
+ g.buffers[0].uri='data:application/octet-stream;base64,'+data.toString('base64');
+ const m=geo.parse(await parseScene(json(g)));
+ assert.deepEqual(m.v,[[2,0,0],[1,0,0],[2,1,0]]);
+ assert.deepEqual(m.f,[[0,2,1]]);
+ g.accessors[0].count=2;
+ await assert.rejects(parseScene(json(g)),/Check triangle layout or split this model\./);
+});
 if(process.env.WRITE_FIXTURE)fs.writeFileSync('/tmp/test.glb',glb());
