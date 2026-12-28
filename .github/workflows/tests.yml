@@ -14,3 +14,40 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m unittest -v
+      - name: Geometry and file safety
+        run: |
+          node test_geometry.cjs
+          node docs/test_formats.cjs
+      - name: Check packaged workbench in Chrome and Edge
+        if: github.event_name == 'push' && github.actor == 'maisamakife1-ai' && github.repository == 'maisamakife1-ai/obj-preflight'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python test_offline.py
+          unzip -q MeshPilot-v0.6.0.zip
+          cd MeshPilot-v0.6.0/docs
+          cat > smoke.js <<'JS'
+          (async()=>{
+            while(busy)await new Promise(resolve=>setTimeout(resolve,40));
+            if(current.name!=='Orbit.glb')throw Error('Orbit');
+            await $('auto').onclick();
+            if(!current.packed||current.preview.f.length>=5760||$('colors').getAttribute('aria-pressed')!=='true')
+              throw Error('Automatic preview '+$('toast').textContent);
+            const stats={saved:0,changed:0};
+            limits[1]=64;
+            const packed=await buildScene(current,.5,stats);
+            if(!packed.size||stats.changed!==1)throw Error('PNG resize');
+            await batchScenes([current,current]);
+            if($('modalTitle').textContent!=='GLB batch ready')throw Error('Batch');
+            $('theme').click();
+            if(!document.documentElement.classList.contains('day'))throw Error('Theme');
+            document.title='Offline checks passed';
+          })().catch(e=>document.title='Failure '+e.message);
+          JS
+          sed -i '/<\/body>/i <script src="smoke.js"></script>' index.html
+          for browser in google-chrome microsoft-edge; do
+            command -v "$browser"
+            timeout 50 "$browser" --headless --disable-background-networking --disable-sync --no-first-run --disable-gpu --user-data-dir="$RUNNER_TEMP/$browser" --virtual-time-budget=30000 --dump-dom "file://$PWD/index.html#orbit" > "$RUNNER_TEMP/result.html"
+            grep -o '<title>[^<]*' "$RUNNER_TEMP/result.html"
+            grep -q '<title>Offline checks passed</title>' "$RUNNER_TEMP/result.html"
+          done
