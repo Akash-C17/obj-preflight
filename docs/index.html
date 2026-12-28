@@ -2,179 +2,94 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="See how OBJ Preflight catches a broken vertex reference before you import a Blender mesh. Try the example, then run the Python CLI offline.">
-<title>OBJ Preflight · Find the broken face</title>
-<style>
-*{box-sizing:border-box}
-:root{--text:#f1f5f6;--dim:#a7b6bb;--edge:#33434a;--green:#a6f794;--red:#ff9a7a;--mono:ui-monospace,Consolas,monospace}
-body{margin:0 auto;max-width:1060px;padding:0 min(4vw,40px) 38px;background:#0c1013;color:var(--text);font:16px/1.5 system-ui,sans-serif}
-header,.row,.toolbar,.strip,.run{display:flex;align-items:center;justify-content:space-between;gap:12px}
-header{border-bottom:1px solid var(--edge);padding:20px 0}
-.row{gap:9px}
-strong{font-size:19px;letter-spacing:-.6px}
-a{color:var(--green);text-underline-offset:4px}
-header a,.go{font-weight:600;font-size:14px;text-decoration:none}
-a:hover{text-decoration:underline}
-a:focus-visible{outline:3px solid white;outline-offset:3px}
-h1{margin:32px 0 8px;font-size:clamp(34px,5.2vw,60px);letter-spacing:-.055em;line-height:1.08}
-p{margin:0;color:var(--dim)}
-h2{font-size:21px;letter-spacing:-.6px;margin:0 0 6px}
-.intro{max-width:64ch;font-size:17px;margin-bottom:24px}
-.case{position:relative;border:1px solid var(--edge);border-radius:12px;background:#141c21}
-.case input{position:absolute;width:1px;height:1px;opacity:0;top:28px;left:65%}
-.toolbar{padding:12px 18px;border-bottom:1px solid var(--edge)}
-code,.tag,pre,.source,.file{font-family:var(--mono)}
-.tag{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
-.file{font-weight:600;font-size:15px}
-.switch{display:flex;gap:4px;background:#080d10;padding:4px;border:1px solid var(--edge);border-radius:8px}
-label{font-size:14px;padding:9px 19px;line-height:1.5;border-radius:5px;font-weight:650;color:var(--dim);cursor:pointer}
-label:hover{background:#25353b;color:white}
-#broken:checked~.toolbar [for=broken]{background:var(--red);color:#2c110a}
-#fixed:checked~.toolbar [for=fixed]{background:var(--green);color:#0a260e}
-#broken:focus-visible~.toolbar [for=broken],#fixed:focus-visible~.toolbar [for=fixed]{outline:3px solid white;outline-offset:2px}
-#broken:checked~* .after,#fixed:checked~* .before{display:none}
-.before{color:var(--red)}
-.after{color:var(--green)}
-.grid{display:grid;grid-template-columns:1.05fr 1fr}
-.plot{display:grid;place-items:center;position:relative;min-width:0;background:radial-gradient(#344148 1px,transparent 1px) center/17px 17px,#10171b;border-right:1px solid var(--edge)}
-.plot svg{display:block;width:100%;max-width:440px}
-.plot .tag{position:absolute;top:15px;left:18px}
-.inspector{padding:20px 24px}
-.source{list-style:none;padding:0;margin:10px 0 15px;counter-reset:line;font-size:16px;line-height:1.6}
-.source li{counter-increment:line;padding:1px 10px;white-space:pre}
-.source li:before{content:counter(line);color:#99aab1;display:inline-block;width:36px}
-.source b{color:#94d6ff;font-weight:500}
-.source .change{border-radius:4px;background:color-mix(in srgb,currentColor 10%,transparent)}
-.change em{font-style:normal;font-weight:bold;border-bottom:2px solid currentColor}
-.inspector p{font-size:15px;min-height:3em}
-.console{border-top:1px solid var(--edge);padding:16px 22px 20px;border-radius:0 0 12px 12px;background:#090e10}
-.strip{margin-bottom:10px}
-pre{min-height:4.95em;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;font-size:14px;line-height:1.65}
-.cmd{color:var(--dim)}
-.run{margin:28px 0 20px;align-items:flex-start}
-.run p{font-size:15px;max-width:60ch}
-.go{color:#0a260e;background:var(--green);padding:12px 20px;border-radius:6px;white-space:nowrap}
-code{color:var(--text);font-size:.93em}
-footer{padding-top:18px;border-top:1px solid var(--edge);font-size:15px}
-@media(max-width:720px){
-.grid{grid-template-columns:1fr}
-.plot{border:0;border-bottom:1px solid var(--edge)}
-.plot svg{max-width:330px}
-.toolbar,.console,.inspector{padding:12px}
-.switch label{padding:8px 11px}
-.plot .tag{top:10px;left:10px;font-size:10px}
-.inspector{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:8px}
-.inspector .tag{grid-column:1 / -1}
-.source{margin:0;font-size:14px;line-height:1.5}
-.source li{padding:1px 5px}
-.source li:before{width:23px}
-.inspector p{font-size:14px}
-pre{font-size:13px}
-.intro{font-size:15px;margin-bottom:16px}
-h1{margin-top:22px}
-.run{flex-direction:column}
-header{padding:14px 0}
-strong{font-size:17px}
-}
-@media(max-width:385px){
-.toolbar{flex-direction:column}
-label{min-width:108px;text-align:center}
-.inspector{grid-template-columns:1fr}
-}
-@media(forced-colors:active){
-#broken:checked~.toolbar [for=broken],#fixed:checked~.toolbar [for=fixed]{border:2px solid currentColor}
-}
-</style>
+<meta name="description" content="Inspect Wavefront OBJ meshes, repair invalid faces, reduce triangles, build LODs and check textures. Free, open source, and local to your browser.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; img-src blob: data:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>MeshPilot — OBJ Preflight</title>
+<link rel="stylesheet" href="theme.css">
 </head>
 <body>
+<svg aria-hidden="true" style="position:absolute;width:0;height:0"><symbol id="i-lock" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3"/></symbol><symbol id="i-help" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0 M9 9a3 3 0 1 1 4 3c-1 0-1 1-1 2 M12 17v.2"/></symbol><symbol id="i-git" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M9 22v-4c-3 1-4 0-5-2l-1-1 M15 22v-4c0-1-.3-2-1-2 4-.6 7-2 7-7 0-1-.5-2-1.5-3 .4-1 .4-2 0-4-1.7 0-3 1-4 1.6a13 13 0 0 0-7 0C7 2.6 6 2 4.5 2c-.5 2-.5 3 0 4C3.5 7 3 8 3 9c0 5 3 6.4 7 7-.7.4-1 1-1 2"/></symbol><symbol id="i-upload" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M12 16V3m-5 5 5-5 5 5M3 14v5q0 2 2 2h14q2 0 2-2v-5"/></symbol><symbol id="i-download" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M12 3v13m-5-5 5 5 5-5M3 15v4q0 2 2 2h14q2 0 2-2v-4"/></symbol><symbol id="i-frame" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M9 9h6v6H9z"/></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M4 12h16M12 4v16"/></symbol><symbol id="i-minus" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M4 12h16"/></symbol><symbol id="i-cube" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10"/></symbol><symbol id="i-wire" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10M3 17l9-15 9 15M3 17h18"/></symbol><symbol id="i-sphere" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M2 12h20M12 2c6 7 6 13 0 20-6-7-6-13 0-20"/></symbol><symbol id="i-orbit" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M7 7c-8 2-7 10 5 10s13-8 5-10M4 13l2 4-4 1"/></symbol><symbol id="i-layers" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol><symbol id="i-file" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 4h5"/></symbol><symbol id="i-box" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M3 8v13h18V8M2 3h20v5H2zM9 12h6"/></symbol><symbol id="i-tune" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M3 6h3m4 0h11M3 12h10m4 0h4M3 18h5m4 0h9M6 4h4v4H6zM13 10h4v4h-4zM8 16h4v4H8z"/></symbol><symbol id="i-undo" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M4 4v6h6 M4 10a8 8 0 1 1 1 7"/></symbol><symbol id="i-tool" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M20 2l-5 5 2 2 5-5c1 5-2 9-7 8L6 21a3 3 0 0 1-4-4l9-9c-1-5 4-8 9-6"/></symbol><symbol id="i-reduce" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M3 20 12 4l9 16z M8 12h8l-4 8z"/></symbol><symbol id="i-close" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M5 5l14 14M5 19 19 5"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M7.5 12l3 3 6-6"/></symbol><symbol id="i-alert" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M12 3 2 21h20ZM12 9v5m0 3v.3"/></symbol><symbol id="i-image" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M3 3h18v18H3zM3 17l6-6 4 4 3-3 5 5M14 7h1v1h-1z"/></symbol></svg>
 <header>
-<div class="row">
-<svg aria-hidden="true" width="29" height="29" viewBox="0 0 30 30" fill="none" stroke="#a6f794" stroke-width="1.8" stroke-linejoin="round">
-<path d="M2 8 15 1 28 8 15 15ZM2 8V22L15 29V15M28 8V22L15 29M2 22 15 15 28 22" />
-</svg>
-<strong>OBJ Preflight</strong>
-</div>
-<a href="https://github.com/maisamakife1-ai/obj-preflight">GitHub ↗</a>
+ <div class="brand"><svg viewBox="0 0 40 40" width="36" height="36" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 2 37 12v17l-17 9L3 29V12Z M3 12l17 10 17-10M20 22v16M3 29l8-12L20 2l9 15 8 12M11 17l9 21 9-21"/></svg>MeshPilot</div>
+ <span class="version">0.2</span>
+ <div class="spacer"></div>
+ <span class="local" title="MeshPilot processes files in this browser. Assets are never sent to a server."><i data-i="lock"></i>Local processing</span>
+ <button id="guide" class="quiet" aria-label="Help and Blender add-on"><i data-i="help"></i><span>Guide</span></button>
+ <a class="quiet" href="https://github.com/maisamakife1-ai/obj-preflight" target="_blank" rel="noopener" aria-label="GitHub source"><i data-i="git"></i><span>GitHub</span></a>
+ <button id="import" class="primary"><i data-i="upload"></i>Import files</button>
+ <input type="file" id="files" multiple accept=".obj,.png,.jpeg,.jpg,.webp" hidden>
 </header>
 <main>
-<h1>Find the broken face.</h1>
-<p class="intro">A square needs two triangles. This export has a typo that breaks one of them. Switch to <b>Repaired</b> to see how one digit changes the mesh.</p>
-<section class="case" aria-label="Interactive OBJ example">
-<input id="broken" type="radio" name="mesh" checked>
-<input id="fixed" type="radio" name="mesh">
-<div class="toolbar">
-<span class="file">panel.obj</span>
-<div class="switch">
-<label for="broken">Broken</label>
-<label for="fixed">Repaired</label>
-</div>
-</div>
-<div class="grid">
-<div class="plot">
-<span class="tag">XY plane</span>
-<svg viewBox="0 0 440 332" role="img" aria-label="Square panel with numbered vertices. The first triangle joins vertices 1, 2 and 3. The second triangle needs vertex 4 at the upper left." xmlns="http://www.w3.org/2000/svg">
-<defs>
-<pattern id="hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
-<path d="M0 0V10" stroke="#ff9a7a" stroke-width="2" opacity=".35"/>
-</pattern>
-</defs>
-<path d="M100 286H340V46Z" fill="#204461" stroke="#94d6ff" stroke-width="2.5"/>
-<g class="before">
-<path d="M100 286V46H340Z" fill="url(#hatch)"/>
-<path d="M100 286V46H340" fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="7 6"/>
-<path d="M142 98l24 24m0-24-24 24" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
-</g>
-<g class="after">
-<path d="M100 286V46H340Z" fill="#254936" stroke="currentColor" stroke-width="2.5"/>
-<path d="M139 110 150 121 172 97" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-</g>
-<path d="M100 286 340 46" stroke="#def1f7" stroke-width="2"/>
-<g fill="#10171b" stroke="#e8f7ff" stroke-width="3">
-<circle cx="100" cy="286" r="6"/><circle cx="340" cy="286" r="6"/>
-<circle cx="340" cy="46" r="6"/><circle cx="100" cy="46" r="6"/>
-</g>
-<g fill="#e8f7ff" font-family="monospace" font-size="20" text-anchor="middle">
-<text x="75" y="293">1</text><text x="365" y="293">2</text>
-<text x="365" y="53">3</text><text x="75" y="53">4</text>
-</g>
-<path d="M24 298h32m-5-5 5 5-5 5m-27-5v-32m-5 5 5-5 5 5" stroke="#8599a2" stroke-width="1.5" fill="none"/>
-<g font-family="monospace" fill="#bbccd3" font-size="14"><text x="62" y="303">X</text><text x="20" y="260">Y</text></g>
-</svg>
-</div>
-<div class="inspector">
-<span class="tag">OBJ source</span>
-<ol class="source">
-<li><b>v</b> 0 0 0</li>
-<li><b>v</b> 1 0 0</li>
-<li><b>v</b> 1 1 0</li>
-<li><b>v</b> 0 1 0</li>
-<li>f 1 2 3</li>
-<li class="before change">f 1 3 <em>5</em></li>
-<li class="after change" value="6">f 1 3 <em>4</em></li>
-</ol>
-<p class="before">Line 6 points to vertex 5. Only four vertices exist, so the hatched triangle cannot be built.</p>
-<p class="after">Line 6 now points to vertex 4. The two triangles share the diagonal from 1 to 3 and fill the square.</p>
-</div>
-</div>
-<div class="console" aria-live="polite" aria-atomic="true">
-<div class="strip tag"><span>Example CLI output</span><span class="before">Fail · exit 1</span><span class="after">Pass · exit 0</span></div>
-<pre><span class="cmd">$ python preflight.py --budget 2 panel.obj</span>
-<span class="before">panel.obj: 4 vertex records, 1 estimated triangles
-  line 6: invalid vertex reference 5</span><span class="after">panel.obj: 4 vertex records, 2 estimated triangles</span></pre>
-</div>
-</section>
-<div class="run">
-<div>
-<h2>Try it on your own export</h2>
-<p>Unzip the project. In that folder, run <code>python test_demo.py</code> with Python 3.10+ to reproduce this example. Check a local mesh with <code>python preflight.py model.obj</code>. Your files stay on your machine.</p>
-</div>
-<a class="go" href="https://github.com/maisamakife1-ai/obj-preflight/archive/refs/heads/main.zip">Download source ↓</a>
-</div>
+ <div class="left">
+  <section class="stage" id="stage" aria-label="3D viewport">
+   <canvas id="view" aria-label="Drag to orbit, pinch or scroll to zoom. Double click to reset."></canvas>
+   <div class="picture" hidden id="picture"><img id="texture" alt="Selected texture"></div>
+   <div class="identity"><div class="titleRow"><b id="assetName"></b><span class="chip" id="sample">Sample</span></div><div id="subname"></div></div>
+   <div class="cam" id="cam">
+    <button aria-label="Reset camera" title="Reset camera" id="home"><i data-i="frame"></i></button>
+    <button aria-label="Zoom in" title="Zoom in" id="closer"><i data-i="plus"></i></button>
+    <button aria-label="Zoom out" title="Zoom out" id="further"><i data-i="minus"></i></button>
+   </div>
+   <div class="modes" id="modes" aria-label="Display mode">
+    <button aria-pressed="true" data-mode="solid"><i data-i="cube"></i>Solid</button>
+    <button aria-pressed="false" data-mode="wire"><i data-i="wire"></i>Wireframe</button>
+    <button aria-pressed="false" data-mode="normals"><i data-i="sphere"></i>Normals</button>
+   </div>
+   <div class="orbit" id="orbit"><i data-i="orbit"></i>Drag to orbit</div>
+   <div id="busy" hidden role="status">Processing…</div>
+  </section>
+  <section class="library">
+   <div class="bar"><h2>Assets <span id="count" class="chip">1</span></h2><div class="spacer"></div>
+    <button id="samples" class="link"><i data-i="layers"></i>Examples</button>
+    <button id="report" class="link" title="Download a JSON report for all assets"><i data-i="file"></i>Report</button>
+    <button id="batch" class="link" title="Export all mesh previews together"><i data-i="box"></i>Batch ZIP</button>
+   </div>
+   <div class="shelf" id="shelf">
+    <div id="items"></div>
+    <button id="drop"><i data-i="upload"></i><span><b>Drop files here</b><small>OBJ · PNG · JPG · WebP</small></span></button>
+   </div>
+  </section>
+ </div>
+ <aside aria-label="Asset inspector">
+  <div id="scroll">
+   <div class="bar inspect"><h2><i data-i="tune"></i>Inspector</h2><button id="restore" class="link" title="Restore the original mesh preview"><i data-i="undo"></i>Reset</button></div>
+   <div class="block stats">
+    <div class="pair"><label for="preset">Target profile</label><select id="preset"><option>Roblox</option><option>Unity</option><option>Unreal</option><option>Godot</option><option>Custom</option></select></div>
+    <div class="statline" id="metrics"></div>
+    <div class="pair"><label for="limit" id="limitText">Triangle budget</label><input type="number" id="limit" min="1" max="99999999" step="1" value="20000"></div>
+    <div class="meter"><div id="meter"></div></div>
+    <div class="pair mini"><span id="usage"></span><span id="headroom"></span></div>
+   </div>
+   <div class="block health">
+    <div class="pair"><h3 id="healthTitle">Mesh checks</h3><span id="status"></span></div>
+    <div id="checks"></div>
+    <button id="clean" class="secondary wide" hidden><i data-i="tool"></i>Clean geometry</button>
+   </div>
+   <div class="block optimize" id="optimize">
+    <div class="pair"><h3>Optimize</h3><span id="estimate"></span></div>
+    <div class="pair rangeLabel"><label for="ratio">Keep triangles</label><output id="percent" for="ratio">50%</output></div>
+    <input type="range" id="ratio" min="5" max="100" step="5" value="50">
+    <div class="actions"><button id="preview" class="secondary"><i data-i="reduce"></i>Preview</button><button id="lod" class="secondary"><i data-i="layers"></i>LOD pack</button></div>
+    <p class="micro" id="effect"></p>
+   </div>
+   <div class="block" id="imageTools" hidden><h3>Resize texture</h3><p class="micro">The longest side will fit the selected pixel budget. Original proportions are preserved. PNG output.</p></div>
+  </div>
+  <div class="save">
+   <button id="save" class="primary wide"><i data-i="download"></i><span id="saveText">Export OBJ</span></button>
+   <small id="exportNote">Geometry only · Original files stay intact</small>
+  </div>
+ </aside>
 </main>
-<footer>
-<p>Want to contribute? <a href="https://github.com/maisamakife1-ai/obj-preflight/issues/1">Help count unused vertices ↗</a></p>
-</footer>
+<dialog id="modal"><div class="bar"><h2 id="modalTitle"></h2><div class="spacer"></div><button id="dismiss" aria-label="Close dialog"><i data-i="close"></i></button></div><article id="content"></article></dialog>
+<div id="toast" role="status" hidden></div>
+<div id="drag" hidden>Drop meshes or textures to inspect</div>
+<noscript>Enable JavaScript for the local 3D viewer, or use the Python CLI.</noscript>
+<script src="geometry.js"></script>
+<script src="model.js"></script>
+<script src="viewer.js"></script>
+<script src="io.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
