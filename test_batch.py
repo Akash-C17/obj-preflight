@@ -51,6 +51,20 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(first['issues'], ['triangle budget exceeded by 1'])
         self.assertEqual(second['issues'], [])
 
+    def test_invalid_face_does_not_hide_valid_files(self):
+        (self.assets / 'a.obj').write_text(
+            QUAD.replace('f 1 2 3 4', 'f 1 2 9'), encoding='utf-8')
+        (self.assets / 'b.obj').write_text(QUAD, encoding='utf-8')
+        files = self.report('assets', passed=False)
+        self.assertEqual(len(files), 2)
+        first, second = files
+        self.assertEqual([Path(item['name']).name for item in files],
+                         ['a.obj', 'b.obj'])
+        self.assertTrue(any('invalid vertex reference 9' in issue
+                            for issue in first['issues']))
+        self.assertEqual(second['estimated_triangles'], 2)
+        self.assertEqual(second['issues'], [])
+
     def test_unused_json_counts_only_readable_files(self):
         (self.assets / 'tile.obj').write_text(QUAD, encoding='utf-8')
         (self.assets / 'extra.obj').write_text(QUAD + '\nv 2 2 2\n', encoding='utf-8')
