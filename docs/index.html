@@ -99,6 +99,10 @@ details[open] summary:before{content:'−'}
 }
 @media(max-width:460px){header .lessons{display:none}header #import{white-space:nowrap}header .brand{font-size:17px}.open{width:155px}.shelf,#items{gap:7px}}
 @media(max-width:390px){.brand{font-size:16px}header{padding:0 8px;gap:2px}header a[aria-label="GitHub source"]{display:none}.modes i{display:none}.library h2{font-size:12px}}
+header .discovery{color:var(--mint)}
+@media(max-width:990px){header .lessons{display:none}}
+@media(max-width:480px){header a[aria-label="GitHub source"]{display:none}header{padding:0 8px;gap:2px}.brand svg{width:22px}}
+@media(max-width:380px){header .brand svg,#import i{display:none}header .brand{font-size:16px}}
 </style>
 </head>
 <body>
@@ -108,6 +112,7 @@ details[open] summary:before{content:'−'}
  <span class="version">0.5</span>
  <div class="spacer"></div>
  <span class="local" title="MeshPilot processes files in this browser. Assets are never sent to a server."><i data-i="lock"></i>Local processing</span>
+ <a class="quiet discovery" href="glb-optimizer.html">Tools</a>
  <a class="quiet lessons" href="guide.html">Tutorials</a>
  <button id="guide" class="quiet" aria-label="Help and Blender add-on"><i data-i="help"></i><span>Help</span></button>
  <a class="quiet" href="https://github.com/maisamakife1-ai/obj-preflight" target="_blank" rel="noopener" aria-label="GitHub source"><i data-i="git"></i><span>GitHub</span></a>
@@ -153,7 +158,7 @@ details[open] summary:before{content:'−'}
   <div id="scroll">
    <div class="bar inspect"><h2><i data-i="tune"></i>Asset settings</h2><button id="restore" class="link" title="Restore the original mesh preview"><i data-i="undo"></i>Reset</button></div>
    <div class="block stats">
-    <div class="pair"><label for="preset">Game profile</label><select id="preset"><option>Roblox</option><option>Unity</option><option>Unreal</option><option>Godot</option><option>Custom</option></select></div>
+    <div class="pair"><label for="preset">Game profile</label><select id="preset"><option>Roblox</option><option>Unity</option><option>Unreal</option><option>Godot</option><option>Mobile</option><option>Custom</option></select></div>
     <div class="statline" id="metrics"></div>
     <div class="pair"><label for="limit" id="limitText">Triangle budget</label><input type="number" id="limit" min="1" max="99999999" step="1" value="20000"></div>
     <div class="meter"><div id="meter"></div></div>
@@ -200,6 +205,7 @@ details[open] summary:before{content:'−'}
 <script src="viewer.js?v=0.5.0"></script>
 <script src="io.js?v=0.5.0"></script>
 <script src="gltf.js?v=0.5.0"></script>
-<script src="app.js?v=0.5.0-1"></script>
+<script src="demo.js"></script>
+<script src="app.js?v=0.5.0-tools"></script>
 </body>
 </html>

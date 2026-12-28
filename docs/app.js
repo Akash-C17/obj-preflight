@@ -20,7 +20,7 @@ const viewer=makeViewer($('view'),state=>{
   cameraState=state;
   if(original && !$('before').hidden) original.sync(state);
 });
-const assets=[], profiles={Roblox:[20000,1024],Unity:[40000,2048],Unreal:[80000,4096],Godot:[30000,2048]};
+const assets=[], profiles={Mobile:[8000,1024],Roblox:[20000,1024],Unity:[40000,2048],Unreal:[80000,4096],Godot:[30000,2048]};
 let current, busy=false, notice, dragLevel=0, limits=[...profiles.Roblox];
 const mesh=a=>a.preview||a.source;
 const memory=m=>m.v.length*32+m.f.length*12;
@@ -83,6 +83,7 @@ function addExample(broken=false) {
 }
 $('samples').onclick=()=>dialog('Explore examples',
   action('Pip · Orbit a 3D robot and generate LODs',()=>addExample()),
+  action('Orbit · Compare a striped GLB',()=>run('Preparing Orbit…',orbitExample)),
   action('GLB lab · Simplify a textured tile',()=>run('Building a tile…',tileExample)),
   action('Texture lab · Test a 2048 × 1024 color grid',()=>run('Generating a test pattern…',textureExample)),
   action('Repair lab · Inspect bad faces and unused vertices',()=>addExample(true)),
@@ -366,7 +367,14 @@ $('guide').onclick=()=>{
     links);
 };
 initializeTools();
-addExample();
+// Only fixed local example names are recognized. Never resolve a URL from a fragment.
+const route=location.hash;
+addExample(route==='#repair'||route==='#check');
+if(route==='#orbit')run('Preparing Orbit…',orbitExample);
+if(route==='#pack')run('Loading companion files…',tileExample);
+if(route==='#roblox')toast('Roblox profile selected. Set your own triangle budget before previewing.');
+if(route==='#obj')toast('Choose a reduction preset, then Preview and Compare side by side.');
+
 
 async function textureExample(){
   const prior=assets.find(a=>a.sample&&a.url);
@@ -540,7 +548,7 @@ function initializeTools(){
 
 // Small synthetic material fixture. The workbench displays geometry, Blender displays the UV map.
 async function tileExample(){
-  const prior=assets.find(a=>a.sample&&a.scene);
+  const prior=assets.find(a=>a.sample&&a.name==='Mint-tile.gltf');
   if(prior)return choose(prior);
   if(assets.length>=24)throw Error('Remove an asset first.');
   const canvas=document.createElement('canvas');
@@ -577,4 +585,17 @@ async function tileExample(){
     source:Geo.parse(await readGLTF(file,selected))};
   assets.push(a);choose(a);
   toast('Choose Preview, then Save preview GLB. Check the texture in Blender Material Preview.');
+}
+
+
+async function orbitExample(){
+  const prior=assets.find(a=>a.sample&&a.name==='Orbit.glb');
+  if(prior)return choose(prior);
+  if(assets.length>=24)throw Error('Remove an asset first.');
+  const file=await trefoil();
+  const a={name:file.name,bytes:file.size,sample:true,format:'GLB · Geometry view',
+    scene:{file,selected:[file]},source:Geo.parse(await readGLTF(file)),recipe:'25',ratio:25};
+  assets.push(a);
+  choose(a);
+  toast('Choose Preview to compare geometry. Save the GLB to inspect textures in Blender.');
 }
