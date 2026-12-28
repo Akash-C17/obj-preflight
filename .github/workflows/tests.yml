@@ -45,9 +45,45 @@ jobs:
           })().catch(e=>document.title='Failure '+e.message);
           JS
           sed -i '/<\/body>/i <script src="smoke.js"></script>' index.html
-          for browser in google-chrome microsoft-edge; do
-            command -v "$browser"
-            timeout 50 "$browser" --headless --disable-background-networking --disable-sync --no-first-run --disable-gpu --user-data-dir="$RUNNER_TEMP/$browser" --virtual-time-budget=30000 --dump-dom "file://$PWD/index.html#orbit" > "$RUNNER_TEMP/result.html"
-            grep -o '<title>[^<]*' "$RUNNER_TEMP/result.html"
-            grep -q '<title>Offline checks passed</title>' "$RUNNER_TEMP/result.html"
-          done
+          python - <<'PYTHON'
+          import json, pathlib, subprocess, time, urllib.request
+          base = 'http://127.0.0.1:9515'
+          def call(path, data=None):
+              req = urllib.request.Request(base + path,
+                  None if data is None else json.dumps(data).encode(),
+                  {'Content-Type': 'application/json'})
+              with urllib.request.urlopen(req, timeout=15) as r:
+                  return json.load(r)['value']
+          for driver, browser, key in [('chromedriver','chrome','goog:chromeOptions'),
+                                       ('msedgedriver','MicrosoftEdge','ms:edgeOptions')]:
+              proc = subprocess.Popen([driver, '--port=9515'])
+              try:
+                  for _ in range(60):
+                      if proc.poll() is not None:
+                          raise RuntimeError(driver + ' did not start')
+                      try:
+                          if call('/status')['ready']:
+                              break
+                      except OSError:
+                          pass
+                      time.sleep(.1)
+                  flags = ['--headless','--no-first-run','--disable-background-networking','--disable-sync']
+                  if browser == 'MicrosoftEdge':
+                      flags.append('--disable-webgl')
+                  caps = {'browserName':browser, key:{'args':flags}}
+                  session = call('/session', {'capabilities':{'alwaysMatch':caps}})
+                  path = '/session/' + session['sessionId']
+                  call(path + '/url', {'url':pathlib.Path('index.html').resolve().as_uri()+'#orbit'})
+                  for _ in range(180):
+                      title = call(path + '/title')
+                      if title == 'Offline checks passed' or title.startswith('Failure'):
+                          break
+                      time.sleep(.15)
+                  print(browser, title)
+                  if title != 'Offline checks passed':
+                      raise RuntimeError('Offline check failed in ' + browser)
+                  urllib.request.urlopen(urllib.request.Request(base+path,method='DELETE'),timeout=10).close()
+              finally:
+                  proc.terminate()
+                  proc.wait(timeout=10)
+          PYTHON
