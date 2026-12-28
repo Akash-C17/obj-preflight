@@ -51,6 +51,12 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(first['issues'], ['triangle budget exceeded by 1'])
         self.assertEqual(second['issues'], [])
 
+    def test_unused_json_counts_only_readable_files(self):
+        (self.assets / 'tile.obj').write_text(QUAD, encoding='utf-8')
+        (self.assets / 'extra.obj').write_text(QUAD + '\nv 2 2 2\n', encoding='utf-8')
+        files = self.report('--unused', 'assets', 'missing.obj', passed=False)
+        self.assertEqual([item['unused_vertices'] for item in files], [1, 0, None])
+
     def test_empty_missing_and_unreadable_inputs(self):
         (self.root / 'bad.obj').write_bytes(b'\xff')
         files = self.report('assets', 'missing.obj', 'bad.obj', passed=False)
