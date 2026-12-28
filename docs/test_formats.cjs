@@ -101,3 +101,65 @@ test('GLB packing rejects missing, remote, ambiguous, oversized and malformed re
     const g=textured();breakIt(g);await assert.rejects(pack(json(g)));
   }
 });
+
+function grid(side=9){
+  const xyz=[],uv=[],ids=[];
+  for(let y=0;y<side;y++)for(let x=0;x<side;x++){
+    const j=side*y+x;
+    xyz.push([x,y,0]);uv.push([x/(side-1),y/(side-1)]);
+    if(x&&y)ids.push(j-side-1,j-side,j,j-side-1,j,j-1);
+  }
+  return {xyz,uv,ids};
+}
+test('reduction keeps the border, winding and both mirrored UV charts',async()=>{
+  const {xyz,uv,ids}=grid();
+  const charts=[uv,uv.map(([u,v])=>[1-u,v])];
+  const reduced=await simplifyPrimitive(ids,xyz,charts,.5);
+  assert.deepEqual(await simplifyPrimitive(ids,xyz,charts,.5),reduced);
+  assert(reduced.length<ids.length&&reduced.length>=ids.length/2);
+  xyz.forEach(([x,y],i)=>{if(!x||!y||x===8||y===8)assert(reduced.includes(i))});
+  let sum=0;
+  for(let i=0;i<reduced.length;i+=3){
+    const [a,b,c]=reduced.slice(i,i+3).map(j=>xyz[j]);
+    const d=(b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1]);
+    assert(d>0);sum+=d;
+  }
+  assert.equal(sum,128);
+});
+test('isolated triangles, singular UV charts and the 100% setting stay intact',async()=>{
+  const {xyz,ids}=grid();
+  assert.deepEqual(await simplifyPrimitive(ids,xyz,[],1),ids);
+  assert.deepEqual(await simplifyPrimitive(ids,xyz,[xyz.map(()=>[0,0])],.25),ids);
+  assert.deepEqual(await simplifyPrimitive([0,1,10],xyz,[],.1),[0,1,10]);
+});
+test('two materials stay assigned, texture payload and per-vertex UVs survive reduction',async()=>{
+  const {xyz,uv,ids}=grid();
+  const g=textured(),chunks=[new Float32Array(xyz.flat()),new Uint16Array(ids),new Float32Array(uv.flat())];
+  let offset=0;
+  g.bufferViews=chunks.map(({byteLength},i)=>{
+    const byteOffset=offset;offset+=byteLength;g.accessors[i].count=i===1?ids.length:xyz.length;
+    return {buffer:0,byteOffset,byteLength};
+  });
+  g.accessors[1].componentType=5123;
+  g.buffers[0].byteLength=offset;
+  g.materials.push({name:'Second',doubleSided:true});
+  g.meshes[0].primitives.push({...g.meshes[0].primitives[0],material:1});
+  const files=[companions[0],file('quad.bin',new Blob(chunks))];
+  const run=ratio=>parseScene(json(g),files,(doc,b,s)=>packScene(doc,b,s,files,async()=>[1,1],ratio));
+  await assert.rejects(run(NaN));await assert.rejects(run(0));await assert.rejects(run(1.01));
+  const out=Buffer.from(await (await run(.5)).arrayBuffer());
+  const end=20+out.readUInt32LE(12),doc=JSON.parse(out.subarray(20,end)),start=end+8;
+  assert.deepEqual(doc.materials,g.materials);
+  assert.deepEqual(doc.meshes[0].primitives.map(p=>p.material),[0,1]);
+  const v=doc.bufferViews[doc.images[0].bufferView];
+  assert.deepEqual(out.subarray(start+v.byteOffset,start+v.byteOffset+v.byteLength),png);
+  for(const p of doc.meshes[0].primitives){
+    assert(doc.accessors[p.indices].count<ids.length);
+    const pos=doc.accessors[p.attributes.POSITION],tex=doc.accessors[p.attributes.TEXCOORD_0];
+    assert.equal(pos.count,tex.count);
+    for(let i=0;i<pos.count;i++)for(let k=0;k<2;k++){
+      const read=(a,n)=>out.readFloatLE(start+doc.bufferViews[a.bufferView].byteOffset+4*(i*n+k));
+      assert.equal(read(pos,3)/8,read(tex,2));
+    }
+  }
+});
