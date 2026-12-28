@@ -1,8 +1,14 @@
 # MeshPilot · OBJ Preflight
 
-[**Open the browser workbench**](https://maisamakife1-ai.github.io/obj-preflight/) · [Download the project](https://github.com/maisamakife1-ai/obj-preflight/archive/refs/heads/main.zip) · [Blender add-on](meshpilot_blender.py) · [Starter issues](https://github.com/maisamakife1-ai/obj-preflight/labels/good%20first%20issue)
+Compare a 3D model with a lighter copy before you export it. Open **OBJ, GLB or glTF** in your browser, check triangle budgets, simplify geometry and compress textures. Your files stay on your device.
 
-Inspect an export, find bad faces and make lighter geometry copies. MeshPilot includes a browser workbench, a Blender add-on and the original dependency-free Python checker. No API keys, sign-in, paid services or asset uploads are required.
+[**Try the sample robot →**](https://maisamakife1-ai.github.io/obj-preflight/) · [Download for offline use](https://github.com/maisamakife1-ai/obj-preflight/releases/latest) · [Blender add-on](meshpilot_blender.py) · [First contributions](#contribute)
+
+[![MeshPilot compares Pip at 15,120 triangles with a 3,851-triangle preview in the same pose](meshpilot-comparison.jpg)](https://maisamakife1-ai.github.io/obj-preflight/)
+
+**Reproduce this result** · Choose **Mobile** under Preset, click **Preview**, then **Compare side by side**. Drag the right view to rotate both. Pip dropped from 15,120 to 3,851 triangles in this run. Inspect the antenna and edges to see what changed.
+
+Free under the [MIT license](LICENSE). No sign-in, API keys or uploads. Browser exports are geometry-only OBJ copies. Keep the original if you need materials or animation.
 
 ## Try it in your browser
 
@@ -112,8 +118,12 @@ Estimates count n−2 triangles per index-valid face, including duplicates and d
 
 ## Contribute
 
+[**Pick an open starter task**](https://github.com/maisamakife1-ai/obj-preflight/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) · [Contributor guide](CONTRIBUTING.md)
+
+For a UI change, start with Pip and share a before-and-after screenshot. For a parser fix, include a tiny synthetic file and its expected result. Check the issue for work in progress before you start.
+
 Run `python -m unittest -v` from the project root for CLI tests. Run `node test_geometry.cjs` and `node docs/test_formats.cjs` with a modern Node.js for the browser geometry tests.
 
-[Follow the contributor guide](CONTRIBUTING.md) to run the tests and find the right function. A tiny, original OBJ that reproduces an unexpected result is especially helpful. Keep private assets out of reports.
+Keep private assets, filenames and credentials out of reports.
 
 MIT licensed. Built with AI assistance.
