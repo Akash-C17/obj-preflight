@@ -1,8 +1,19 @@
 # MeshPilot · OBJ Preflight
 
-Simplify a static GLB while keeping materials, textures and UVs. Open **OBJ, GLB or glTF** in your browser, check triangle budgets, simplify geometry and compress textures. Your files stay on your device.
+Simplify a static GLB while keeping materials, textures and UVs. Open **OBJ, STL, GLB or glTF** in your browser, check triangle budgets, simplify geometry and compress textures. Your files stay on your device.
 
-[**Drag the live before-and-after slider →**](https://maisamakife1-ai.github.io/obj-preflight/glb-optimizer.html) · [Try the sample robot](https://maisamakife1-ai.github.io/obj-preflight/) · [Three guided examples](https://maisamakife1-ai.github.io/obj-preflight/guide.html) · [Download for offline use](https://github.com/maisamakife1-ai/obj-preflight/releases/latest) · [Blender add-on](meshpilot_blender.py) · [First contributions](#contribute)
+[**Drag the live before-and-after slider →**](https://maisamakife1-ai.github.io/obj-preflight/glb-optimizer.html) · [Try the sample robot](https://maisamakife1-ai.github.io/obj-preflight/) · [Guided examples](https://maisamakife1-ai.github.io/obj-preflight/guide.html) · [Download for offline use](https://github.com/maisamakife1-ai/obj-preflight/releases/latest) · [Blender add-on](meshpilot_blender.py) · [First contributions](#contribute)
+
+[![Orbit before and after a manual reduction from 5,760 to 1,626 triangles](orbit.svg)](https://maisamakife1-ai.github.io/obj-preflight/index.html#orbit)
+
+## New in 0.6.0
+
+- **One click**. [Open Orbit](https://maisamakife1-ai.github.io/obj-preflight/index.html#orbit), select a game profile and choose **Optimize automatically**. Inspect the result before saving. The target is at most 75% of the input, lowered to fit your budget in 5% steps with a 5% minimum. Tiny models under 20 triangles keep their target at 100%. Topology can limit the actual reduction.
+- **Live Texture mode**. Rotate both models with base color and UVs. This is an approximate RGB preview with repeat wrapping, no alpha compositing, normal mapping or full PBR. Check final shading in your engine. Preview limits are 100,000 triangles, 512 primitive instances, 16 maps, 1,024 px per edge and four megapixels total. The full export is independent of display resolution.
+- **Smaller GLBs**. Automatic optimization tries resizing dedicated base-color PNGs and re-encoding JPEGs at 84% browser quality. JPEG is lossy. It keeps each original if the replacement is larger. Shared data maps stay unchanged. Use manual Preview to preserve image bytes.
+- **Batch GLBs**. Drop supported scenes together. Choose Batch ZIP → Optimize GLB / glTF. Up to 12 scenes and 48 MiB output. A manifest records actual results. No partial ZIP is saved on failure.
+- **STL**. Open binary or ASCII STL and export a binary copy. Check units and watertightness in a slicer. The budget fit score is 100 times budget divided by actual triangles or image edge, rounded down and capped at 100. It cannot predict performance.
+- **Offline and themes**. Toggle light controls with the sun button. Supported browsers can install the HTTPS workbench through their app menu. The offline cache stores published files only. The standalone ZIP works without installation.
 
 [![MeshPilot compares Pip at 15,120 triangles with a 3,851-triangle preview in the same pose](meshpilot-comparison.jpg)](https://maisamakife1-ai.github.io/obj-preflight/)
 
@@ -14,7 +25,7 @@ Free under the [MIT license](LICENSE). No sign-in, API keys or uploads. Simplify
 
 [GLB optimizer](https://maisamakife1-ai.github.io/obj-preflight/glb-optimizer.html) · [OBJ polygon reducer](https://maisamakife1-ai.github.io/obj-preflight/obj-polygon-reducer.html) · [glTF to GLB](https://maisamakife1-ai.github.io/obj-preflight/gltf-to-glb.html) · [Roblox mesh optimizer](https://maisamakife1-ai.github.io/obj-preflight/roblox-mesh-optimizer.html) · [Blender mesh checker](https://maisamakife1-ai.github.io/obj-preflight/blender-mesh-checker.html) · [Mesh repair](https://maisamakife1-ai.github.io/obj-preflight/mesh-repair.html)
 
-**Orbit, a textured GLB** · [Open the same knot](https://maisamakife1-ai.github.io/obj-preflight/index.html#orbit) and click **Preview**. A 25% target produced 1,626 triangles from 5,760 in our test. Both GLBs reopened in Blender with the striped texture, material and UV layer. The interactive demo shades this built-in sample. The general workbench shows geometry. File sizes can vary by PNG encoder.
+**Orbit, a textured GLB** · [Open the same knot](https://maisamakife1-ai.github.io/obj-preflight/index.html#orbit) and click **Preview**. A 25% target produced 1,626 triangles from 5,760 in our test. Both GLBs reopened in Blender with the striped texture, material and UV layer. The interactive demo shades this built-in sample. Choose Texture in the workbench for base color. File sizes can vary by PNG encoder.
 
 Tried a real asset? [Share the format, engine and outcome](https://github.com/maisamakife1-ai/obj-preflight/issues/new) if you like. Issues are public. Leave out private models, paths, keys and identifying details.
 
@@ -23,11 +34,11 @@ Tried a real asset? [Share the format, engine and outcome](https://github.com/ma
 **Try without your own files** — Open [MeshPilot](https://maisamakife1-ai.github.io/obj-preflight/), choose **Examples → GLB lab**, keep the default 50% and click **Preview**. The sample goes from 512 to 256 triangles. Choose **Save preview GLB → Save GLB**. In Blender Material Preview, look for a mint checkerboard with an orange center.
 
 1. Choose **Import files** and select the static `.gltf`, its `.bin` and matching PNG or JPEG files together. Use plain filenames in one directory. You can also start with a self-contained GLB.
-2. Pick the model card. Leave **Keep materials & textures** enabled, set the target and click **Preview**. The viewer compares geometry from the actual export. It does not shade textures. Inspect the silhouette and triangle count.
+2. Pick the model card. Leave **Keep materials & textures** enabled, set the target and click **Preview**. The viewer compares geometry from the actual export. Choose Texture to inspect the base-color map. Inspect the silhouette and triangle count.
 3. Choose **Save preview GLB** to save that exact preview. After changing the slider, run Preview again to update it. Choose **Pack source GLB** instead for the original triangles with their textures.
 4. Check the file size. Open it in Blender using **File → Import → glTF 2.0** and switch to Material Preview. Check the UV seams before distributing it. The GLB size comparison includes referenced local companion files once each.
 
-The reducer works within each material primitive, fixing borders and protecting UV orientation. Retained vertices keep their original attributes. Triangle targets are approximate. Small parts, open borders, seams or non-indexed triangles can prevent reduction. Check for distorted textures, shading changes and intersections before replacing the original. Preview supports up to 100,000 triangles. Batch ZIP, LOD packs and Auto repair produce geometry-only OBJ copies.
+The reducer works within each material primitive, fixing borders and protecting UV orientation. Retained vertices keep their original attributes. Triangle targets are approximate. Small parts, open borders, seams or non-indexed triangles can prevent reduction. Check for distorted textures, shading changes and intersections before replacing the original. Preview supports up to 100,000 triangles. The OBJ batch options, LOD packs and Auto repair omit materials.
 
 Use one static scene with all nodes and meshes in use, triangle primitives, core glTF 2 materials and embedded or local PNG/JPEG textures. No extensions, morph targets, animation, skins or cameras. The packed file must fit 12 MiB. Custom extras are removed. Names and image metadata can remain.
 
@@ -58,12 +69,12 @@ Use one static scene with all nodes and meshes in use, triangle primitives, core
 
 Pick **Mobile** (25%), **Balanced** (50%), **Detail** (80%) or **Fit budget** and click **Preview**. Choose **Compare side by side** and drag the right view to rotate both. The left view shows the source after invalid faces were filtered. Fit budget rounds down to a 5% step with a 5% minimum. Check the actual count before shipping.
 
-- **GLB and glTF 2.0** · Import static triangle scenes with float positions. Choose a matching local .bin alongside a .gltf, or use embedded data. No network requests for missing files. Use plain uncompressed files without required extensions, sparse data, morph targets, skins or animations. The viewport shows geometry only. Save preview GLB keeps the simplified scene’s materials. Pack source GLB uses the original scene. The Python CLI remains OBJ-only.
+- **GLB and glTF 2.0** · Import static triangle scenes with float positions. Choose a matching local .bin alongside a .gltf, or use embedded data. No network requests for missing files. Use plain uncompressed files without required extensions, sparse data, morph targets, skins or animations. The viewport starts in geometry mode. Save preview GLB keeps the simplified scene’s materials. Pack source GLB uses the original scene. The Python CLI remains OBJ-only.
 - **Auto repair** · Exact welding can join seams. Reversed duplicate faces may be intentional. Check the preview before saving. Repair and simplification each start from the source. To simplify a welded mesh, export and reopen it first.
 - **Textures** · Use **Compress WebP** to export a resized copy at the chosen quality in supported browsers. Compare the actual file sizes. For lossless encoding use PNG.
 - **Report** · Save a readable text summary or JSON for all open assets. Size estimates describe geometry buffers and decoded pixels, without measuring FPS. Reports contain filenames.
 
-Prefer to work offline? For the latest guides and Orbit, use the [current main source](https://github.com/maisamakife1-ai/obj-preflight/tree/main) from Code → Download ZIP. Extract the source ZIP and open `docs/index.html` in a modern desktop browser. Keep the files together. With a local file URL, processing runs on the main thread, so large reductions may briefly pause the interface.
+Prefer to work offline? Get the MeshPilot ZIP from [Releases](https://github.com/maisamakife1-ai/obj-preflight/releases/latest). Extract it and open `docs/index.html` in a modern desktop browser. Keep the files together. With a local file URL, processing runs on the main thread, so large reductions may briefly pause the interface.
 
 | Target profile | Starting triangle budget | Longest image side |
 | --- | ---: | ---: |
@@ -179,3 +190,15 @@ Run `python -m unittest -v` from the project root for CLI tests. Run `node test_
 Keep private assets, filenames and credentials out of reports.
 
 MIT licensed. Built with AI assistance.
+
+## Changelog and contributor roadmap
+
+| Version | Changes |
+| --- | --- |
+| 0.6.0 | Automatic optimization, interactive color, GLB batching, STL, scoring, themes, browser installation and archive checks |
+| 0.5.1 | Orbit comparison and six offline guides |
+| 0.5.0 | Material-preserving simplification and offline ZIP |
+
+Start with a small synthetic example and its expected result. Useful next steps include sampler wrap test fixtures, transparent material previews and checking STL units across slicers. See [beginner issues](https://github.com/maisamakife1-ai/obj-preflight/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) and [security reporting](SECURITY.md). Keep private models and personal information out of public threads.
+
+Run `python test_offline.py` to build the release archive from an explicit file list. CI checks the local links, ZIP, Python and Node suites. Browser smoke tests run on owner pushes.
