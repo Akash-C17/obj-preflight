@@ -1,14 +1,22 @@
 # MeshPilot · OBJ Preflight
 
-Compare a 3D model with a lighter copy before you export it. Open **OBJ, GLB or glTF** in your browser, check triangle budgets, simplify geometry and compress textures. Your files stay on your device.
+Simplify a static GLB while keeping materials, textures and UVs. Open **OBJ, GLB or glTF** in your browser, check triangle budgets, simplify geometry and compress textures. Your files stay on your device.
 
-[**Try the sample robot →**](https://maisamakife1-ai.github.io/obj-preflight/) · [Three guided examples](https://maisamakife1-ai.github.io/obj-preflight/guide.html) · [Download for offline use](https://github.com/maisamakife1-ai/obj-preflight/releases/latest) · [Blender add-on](meshpilot_blender.py) · [First contributions](#contribute)
+[**Drag the live before-and-after slider →**](https://maisamakife1-ai.github.io/obj-preflight/glb-optimizer.html) · [Try the sample robot](https://maisamakife1-ai.github.io/obj-preflight/) · [Three guided examples](https://maisamakife1-ai.github.io/obj-preflight/guide.html) · [Download for offline use](https://github.com/maisamakife1-ai/obj-preflight/releases/latest) · [Blender add-on](meshpilot_blender.py) · [First contributions](#contribute)
 
 [![MeshPilot compares Pip at 15,120 triangles with a 3,851-triangle preview in the same pose](meshpilot-comparison.jpg)](https://maisamakife1-ai.github.io/obj-preflight/)
 
 **Reproduce this result** · Choose **Mobile** under Preset, click **Preview**, then **Compare side by side**. Drag the right view to rotate both. Pip dropped from 15,120 to 3,851 triangles in this run. Inspect the antenna and edges to see what changed.
 
 Free under the [MIT license](LICENSE). No sign-in, API keys or uploads. Simplify a textured GLB or export geometry-only OBJ copies. Keep your originals.
+
+## Pick a tool
+
+[GLB optimizer](https://maisamakife1-ai.github.io/obj-preflight/glb-optimizer.html) · [OBJ polygon reducer](https://maisamakife1-ai.github.io/obj-preflight/obj-polygon-reducer.html) · [glTF to GLB](https://maisamakife1-ai.github.io/obj-preflight/gltf-to-glb.html) · [Roblox mesh optimizer](https://maisamakife1-ai.github.io/obj-preflight/roblox-mesh-optimizer.html) · [Blender mesh checker](https://maisamakife1-ai.github.io/obj-preflight/blender-mesh-checker.html) · [Mesh repair](https://maisamakife1-ai.github.io/obj-preflight/mesh-repair.html)
+
+**Orbit, a textured GLB** · [Open the same knot](https://maisamakife1-ai.github.io/obj-preflight/index.html#orbit) and click **Preview**. A 25% target produced 1,626 triangles from 5,760 in our test. Both GLBs reopened in Blender with the striped texture, material and UV layer. The interactive demo shades this built-in sample. The general workbench shows geometry. File sizes can vary by PNG encoder.
+
+Tried a real asset? [Share the format, engine and outcome](https://github.com/maisamakife1-ai/obj-preflight/issues/new) if you like. Issues are public. Leave out private models, paths, keys and identifying details.
 
 ## Simplify a GLB without stripping materials
 
@@ -55,11 +63,12 @@ Pick **Mobile** (25%), **Balanced** (50%), **Detail** (80%) or **Fit budget** an
 - **Textures** · Use **Compress WebP** to export a resized copy at the chosen quality in supported browsers. Compare the actual file sizes. For lossless encoding use PNG.
 - **Report** · Save a readable text summary or JSON for all open assets. Size estimates describe geometry buffers and decoded pixels, without measuring FPS. Reports contain filenames.
 
-Prefer to work offline? Extract the source ZIP and open `docs/index.html` in a modern desktop browser. Keep the files together. With a local file URL, processing runs on the main thread, so large reductions may briefly pause the interface.
+Prefer to work offline? For the latest guides and Orbit, use the [current main source](https://github.com/maisamakife1-ai/obj-preflight/tree/main) from Code → Download ZIP. Extract the source ZIP and open `docs/index.html` in a modern desktop browser. Keep the files together. With a local file URL, processing runs on the main thread, so large reductions may briefly pause the interface.
 
 | Target profile | Starting triangle budget | Longest image side |
 | --- | ---: | ---: |
 | Roblox | 20,000 | 1,024 px |
+| Mobile | 8,000 | 1,024 px |
 | Unity | 40,000 | 2,048 px |
 | Unreal | 80,000 | 4,096 px |
 | Godot | 30,000 | 2,048 px |
