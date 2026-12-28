@@ -110,6 +110,20 @@ vertex count does not affect the exit status.
 With `--json --unused`, each file report includes an `unused_vertices` field.
 It is `null` when the file could not be read.
 
+To see a nonzero count, save these five lines as `extra.obj` next to `preflight.py`:
+
+```text
+v 0 0 0
+v 1 0 0
+v 0 1 0
+v 1 1 0
+f 1 2 3
+```
+
+Run `python preflight.py --unused extra.obj`. The last line reads `1 unused vertex`
+because the triangle uses only vertices 1, 2 and 3. Delete just the fourth vertex
+line (`v 1 1 0`) and run the command again to see `0 unused vertices`.
+
 ## What gets checked
 
 Use UTF-8 files with vertices before faces and one record per line. Positive and relative position indices work. The checker flags invalid positions, missing references, repeated corners, faces sharing identical index sets and zero-area triangles. Intentionally double-sided faces can trigger a warning.
