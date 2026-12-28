@@ -1,0 +1,101 @@
+name: Publish verified MeshPilot 0.6.0 offline ZIP
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/offline-060.yml']
+permissions: {}
+jobs:
+  publish:
+    if: github.repository == 'maisamakife1-ai/obj-preflight' && github.actor == 'maisamakife1-ai'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Build from pinned public files and verify archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --max-time 60 --max-filesize 8388608 https://codeload.github.com/maisamakife1-ai/obj-preflight/zip/64ca93a9ed27c181d27afedc2606bea87bd176e6 -o source.zip
+          python3 -I - <<'PYTHON'
+          """Local, dependency-free release checks. Never fetch linked URLs."""
+          import json
+          import re
+          from pathlib import Path
+          import tempfile
+          import unittest
+          import zipfile
+          import xml.etree.ElementTree as ET
+          from urllib.parse import urlsplit
+
+          ROOT = Path.cwd()
+          DOCS = ROOT / 'docs'
+          NAMES = ('index.html guide.html repair.html glb-optimizer.html obj-polygon-reducer.html '
+                   'gltf-to-glb.html roblox-mesh-optimizer.html blender-mesh-checker.html mesh-repair.html '
+                   'app.js optimize.js viewer.js demo.js geometry.js gltf.js io.js jobs.js model.js theme.css '
+                   'tools.css manifest.webmanifest meshpilot.svg sw.js').split()
+
+
+          def archive(source, dest, version='0.6.0'):
+              folder = 'MeshPilot-v' + version
+              files = {'docs/' + n: (source / 'docs' / n).read_bytes().rstrip(b'\n') + b'\n' for n in NAMES}
+              files['LICENSE'] = (source / 'LICENSE').read_bytes().rstrip(b'\n') + b'\n'
+              files['START-HERE.txt'] = (
+                  'MeshPilot ' + version + ' | Offline workbench\n\n'
+                  'Extract the entire folder. Open docs/index.html in a desktop browser.\n'
+                  'Try Examples > Orbit > Optimize automatically. Drag to orbit both meshes.\n'
+                  'Use Texture for a base-color preview. Check lighting and alpha separately.\n'
+                  'Save a copy and keep your originals. JPEG encoding is lossy.\n'
+                  'STL is unitless. Check scale and printability in a slicer.\n'
+                  'For six local guides open docs/glb-optimizer.html and select All tools.\n'
+                  'GitHub links require internet. No account, upload or server is required.\n'
+                  'Browser installation is available only on supported HTTPS browsers.\n'
+                  'MIT license. Source, CLI and optional Blender add-on at\n'
+                  'https://github.com/maisamakife1-ai/obj-preflight/releases/tag/v' + version + '\n'
+              ).encode()
+              with zipfile.ZipFile(dest, 'w') as z:
+                  for name, data in sorted(files.items()):
+                      info = zipfile.ZipInfo(folder + '/' + name, (2026, 12, 28, 0, 0, 0))
+                      info.external_attr = 0o100644 << 16
+                      z.writestr(info, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+              with zipfile.ZipFile(dest) as z:
+                  if z.testzip() or len(z.namelist()) != len(files):
+                      raise ValueError('Archive integrity check failed')
+                  for name, data in files.items():
+                      if z.read(folder + '/' + name) != data:
+                          raise ValueError(name)
+
+
+
+          import tempfile
+          with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile('source.zip') as src:
+              folder=Path(tmp)
+              (folder/'docs').mkdir()
+              for name in ['LICENSE']+['docs/'+n for n in NAMES]:
+                  (folder/name).write_bytes(src.read(src.namelist()[0].split('/')[0]+'/'+name))
+              archive(folder,'MeshPilot-v0.6.0.zip')
+          PYTHON
+          echo '37fa83cebd8201dadc9a460cc5c4df662f7c245fbba44928b2ab1c4f5ca3d0b0  MeshPilot-v0.6.0.zip' | sha256sum --check
+      - name: Publish verified archive without replacing earlier versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'NOTES'
+          **Download MeshPilot-v0.6.0.zip** under Assets. Extract the entire folder and open `docs/index.html`. No installation or account required.
+
+          [Try Orbit](https://maisamakife1-ai.github.io/obj-preflight/index.html#orbit) → Optimize automatically → drag to rotate both views. Review the actual size and triangles before saving.
+
+          - Optimize static GLBs in one click, or export a ZIP of up to 12 scenes.
+          - Preview base color and UVs interactively. JPEG re-encoding is lossy. Use manual Preview to keep the original images. Verify alpha, lighting and materials in your engine.
+          - Import ASCII or binary STL and export binary STL. Check scale and printability in your slicer.
+          - Switch themes, compare budget scores and install the web app in supporting browsers. Only published app files enter the offline cache.
+          - Includes local tutorials, synthetic examples and archive integrity checks. The Python CLI and optional Blender add-on remain in the source distribution.
+
+          SHA-256 for the offline ZIP
+
+          `37fa83cebd8201dadc9a460cc5c4df662f7c245fbba44928b2ab1c4f5ca3d0b0`
+
+          AI-assisted release. Local processing, MIT license, no analytics or model uploads.
+          NOTES
+          gh release create v0.6.0 MeshPilot-v0.6.0.zip --repo maisamakife1-ai/obj-preflight --target 64ca93a9ed27c181d27afedc2606bea87bd176e6 --title 'MeshPilot 0.6.0 · One-click optimization and live textures' --notes-file notes.md
