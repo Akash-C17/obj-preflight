@@ -109,7 +109,9 @@ async function readGLTF(file, companions = [], pack) {
   return rows.join('\n');
 }
 // Rebuild a single static scene. Never infer UVs from the flattened OBJ preview.
-async function packScene(g, buffers, seen, files, inspect) {
+async function packScene(g, buffers, seen, files, inspect, ratio=1) {
+  if(!Number.isFinite(ratio)||ratio<.05||ratio>1)throw Error('Invalid simplification target.');
+  let triangles=0;
   const limit=12*1024*1024;
   function check(ok,why='Unsupported GLB data. Use a static core glTF 2 scene.'){
     if(!ok)throw Error(why);
@@ -200,7 +202,16 @@ async function packScene(g, buffers, seen, files, inspect) {
     check(color?dim===3||dim===4:dim===(uv?2:semantic==='TANGENT'?4:3));
     check(type===5126?!a.normalized:(uv||color)&&[5121,5123].includes(type)&&a.normalized===true);
     const packed=Math.ceil(step/4)*4;
-    return {count,copy(order){
+    return {count,point(i){
+      const start=offset+i*stride;
+      return Array.from({length:dim},(_,k)=>{
+        const pos=start+k*width;
+        const value=type===5126?data.getFloat32(pos,true):
+          width===1?data.getUint8(pos)/255:data.getUint16(pos,true)/65535;
+        check(Number.isFinite(value));
+        return value;
+      });
+    },copy(order){
       const dst=new Uint8Array(packed*order.length),lo=[Infinity,Infinity,Infinity],hi=lo.map(x=>-x);
       order.forEach((j,i)=>{
         const start=offset+j*stride;
@@ -227,15 +238,30 @@ async function packScene(g, buffers, seen, files, inspect) {
       if(p.material!==undefined)for(const key of get(materialUV,p.material))
         check(Object.hasOwn(p.attributes,key),'Missing texture coordinates for material.');
       const idx=p.indices===undefined?null:read(p.indices);
+      const streams=attrs.map(([key,id])=>{
+        const stream=read(id,key);check(stream.count===counts);return [key,stream];
+      });
+      let indices=[];
+      triangles+=(idx?idx.count:counts)/3;
+      check(ratio===1||triangles<=100000,'Simplify at most 100,000 triangles at once.');
       const order=[],mapped=new Map(),ids=[];
       for(let i=0;i<(idx?idx.count:counts);i++){
         const j=idx?idx.index(i):i;check(j<counts);
+        indices.push(j);
+      }
+      if(ratio<1 && idx){
+        const rows=stream=>Array.from({length:counts},(_,i)=>stream.point(i));
+        const positions=rows(streams.find(([k])=>k==='POSITION')[1]);
+        const charts=streams.filter(([k])=>k.startsWith('TEXCOORD_')).map(([,a])=>rows(a));
+        indices=await simplifyPrimitive(indices,positions,charts,ratio);
+      }
+      for(const j of indices){
         if(!mapped.has(j)){mapped.set(j,order.length);order.push(j)}
         ids.push(mapped.get(j));
       }
       const item={attributes:{},material:p.material};
-      for(const [key,id] of attrs){
-        const a=read(id,key);check(a.count===counts);item.attributes[key]=a.copy(order);
+      for(const [key,a] of streams){
+        item.attributes[key]=a.copy(order);
       }
       if(idx){
         const small=order.length<=65535;
@@ -253,4 +279,93 @@ async function packScene(g, buffers, seen, files, inspect) {
   return new Blob([new Uint32Array([0x46546c67,2,total,length,0x4e4f534a]),json,
     new Uint8Array(length-json.length).fill(32),new Uint32Array([size,0x004e4942]),...parts],
     {type:'model/gltf-binary'});
+}
+
+// Collapse only interior edges inside a single primitive. The destination is an existing
+// vertex, so all its attributes (including every UV set) remain a single atomic tuple.
+async function simplifyPrimitive(ids,positions,charts,ratio){
+  const target=Math.max(1,Math.ceil(ids.length/3*ratio));
+  if(ids.length<12||target>=ids.length/3)return ids;
+  const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+  const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const normal=([a,b,c])=>cross(sub(positions[b],positions[a]),sub(positions[c],positions[a]));
+  const area=(uv,[i,j,k])=>{
+    const a=uv[i],b=uv[j],c=uv[k];
+    return (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+  };
+  const safe=(face,next)=>{
+    const a=normal(face),b=normal(next),aa=dot(a,a),bb=dot(b,b);
+    if(!aa||bb<aa*.04||dot(a,b)<.9*Math.sqrt(aa*bb))return false;
+    for(const uv of charts){
+      const before=area(uv,face),after=area(uv,next);
+      if(!before||before*after<=0)return false;
+      const stretch=after/before*Math.sqrt(aa/bb);
+      if(stretch<.5||stretch>2)return false;
+    }
+    return true;
+  };
+  // Independent neighborhoods per pass bound work and prevent interacting edits.
+  const n=positions.length;
+  let remaining=ids.length/3;
+  for(let pass=0;pass<16 && remaining-2>=target;pass++){
+    // Yield between passes even in file:// mode. Small models need no extra timer.
+    if(ids.length>12000)await new Promise(resolve=>setTimeout(resolve,0));
+    const faces=[],edges=new Map(),rings=new Array(n),locked=new Uint8Array(n);
+    const key=(a,b)=>Math.min(a,b)*n+Math.max(a,b);
+    for(let i=0;i<ids.length;i+=3){
+      const f=ids.slice(i,i+3);
+      faces.push(f);
+      if(new Set(f).size<3)throw Error('Repeated corner. Repair the source mesh first.');
+      for(let k=0;k<3;k++){
+        const a=f[k],b=f[(k+1)%3],id=key(a,b);
+        (rings[a]??=[]).push(f);
+        const edge=edges.get(id);
+        if(edge){edge.count++;if(edge.a===a)edge.bad=true}
+        else edges.set(id,{a,b,count:1});
+      }
+    }
+    const queue=[];
+    for(const e of edges.values()){
+      const {a,b}=e;
+      if(e.count!==2||e.bad){locked[a]=locked[b]=1;continue}
+      if(rings[a].length>32||rings[b].length>32){locked[a]=locked[b]=1;continue}
+      const incident=rings[a].filter(f=>f.includes(b));
+      const x=normal(incident[0]),y=normal(incident[1]);
+      if(dot(x,y)<=.75*Math.sqrt(dot(x,x)*dot(y,y))||
+         charts.some(uv=>area(uv,incident[0])*area(uv,incident[1])<=0)){
+        locked[a]=locked[b]=1;
+        continue;
+      }
+      const delta=sub(positions[a],positions[b]);
+      e.cost=dot(delta,delta);queue.push(e);
+    }
+    queue.sort((a,b)=>a.cost-b.cost);
+    const neighbors=i=>new Set(rings[i].flat().filter(x=>x!==i));
+    const moves=new Map();
+    for(const {a,b} of queue){
+      if(remaining-2<target)break;
+      if(locked[a]||locked[b]||rings[a].length>32||rings[b].length>32)continue;
+      const left=neighbors(a),right=neighbors(b);
+      // The two incident triangles must be the only shared neighborhood.
+      const shared=[...left].filter(i=>right.has(i));
+      if(shared.length!==2)continue;
+      if(rings[a].some(f=>f.includes(shared[0])&&f.includes(shared[1])) &&
+         rings[b].some(f=>f.includes(shared[0])&&f.includes(shared[1])))continue;
+      for(const [from,to] of [[a,b],[b,a]]){
+        if(!rings[from].every(f=>f.includes(to)||safe(f,f.map(j=>j===from?to:j))))continue;
+        moves.set(from,to);remaining-=2;
+        for(const j of left)locked[j]=1;
+        for(const j of right)locked[j]=1;
+        break;
+      }
+    }
+    if(!moves.size)break;
+    ids=[];
+    for(const f of faces){
+      const [a,b,c]=f.map(j=>moves.get(j)??j);
+      if(a!==b&&b!==c&&a!==c)ids.push(a,b,c);
+    }
+  }
+  return ids;
 }
