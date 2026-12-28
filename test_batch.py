@@ -121,6 +121,19 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(result.stdout, '')
         self.assertIn('nonnegative', result.stderr)
 
+    def test_utf8_bom_preserves_first_vertex(self):
+        bom_obj = self.assets / 'bom.obj'
+        bom_obj.write_text(QUAD, encoding='utf-8-sig')
+        self.assertTrue(bom_obj.read_bytes().startswith(b'\xef\xbb\xbfv '))
+        files = self.report('--unused', str(bom_obj), passed=True)
+        self.assertEqual(files, [{
+            'name': str(bom_obj),
+            'vertices': 4,
+            'estimated_triangles': 2,
+            'unused_vertices': 0,
+            'issues': [],
+        }])
+
 
 if __name__ == '__main__':
     unittest.main()
