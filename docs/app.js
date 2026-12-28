@@ -113,6 +113,14 @@ function cards(){
 }
 function batchMeshes(){return assets.filter(a=>!a.url&&(!a.sample||assets.every(x=>x.sample)))}
 function choose(a){
+  if($('colors').getAttribute('aria-pressed')==='true'){
+    viewer.mode('solid');
+    document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode==='solid'));
+  }
+  $('colors').hidden=!a.scene||!!a.geometryOnly||!!(a.preview&&!a.packed);
+  $('colors').setAttribute('aria-pressed','false');
+  $('stlSave').hidden=!!a.url;
+  if(a.url)viewer.set(null);
   clearWipe();
   current=a;cards();
   comparison(false);
@@ -159,6 +167,10 @@ function update() {
   $('meter').style.background=amount>limit?'var(--warn)':'var(--mint)';
   $('usage').textContent=+(100*amount/limit).toFixed(1)+'% used';
   $('headroom').textContent=fmt(Math.abs(amount-limit))+(pic?' px':' tris')+(amount>limit?' over':' left');
+  $('score').textContent=budgetScore(amount,limit)+' / 100';
+  $('auto').disabled=pic||a.source.f.length>100000;
+  if(!pic)$('autoHint').textContent='Target '+autoTarget(a.source.f.length,limits[0])+'% of triangles'+
+    (a.scene?' · GLB with color maps up to '+fmt(limits[1])+' px when smaller. JPEG encoding is lossy.':' · Geometry only. Inspect before saving.');
   advice(a,pic,amount,limit);
   $('checks').replaceChildren();
   $('clean').hidden=pic||!!a.preview;
@@ -216,20 +228,33 @@ $('clean').onclick=()=>{
   toast('Exact positions welded. Check seams and double-sided faces before export.');
 };
 $('restore').onclick=()=>{current.packed=null;current.preview=null;current.note='';current.ratio=50;current.recipe='50';choose(current)};
-$('preview').onclick=()=>run('Reducing geometry…',async()=>{
+$('preview').onclick=()=>run('Reducing geometry…',()=>reduceActive(false));
+$('auto').onclick=()=>run('Optimizing a copy…',async()=>{
+  const a=current;
+  if(a.scene&&a.geometryOnly){a.geometryOnly=false;a.packed=null;a.preview=null;a.note='';choose(a)}
+  $('ratio').value=autoTarget(a.source.f.length,limits[0]);
+  a.recipe=$('recipe').value='custom';
+  await reduceActive(true);
+});
+async function reduceActive(automatic){
   const a=current,n=+$('ratio').value;
   if(a.scene&&$('keepMaps').checked){
     // Inspect the exact binary that the user can save. Never transfer UVs from flattened OBJ.
-    const packed=await buildScene(a,n/100);
+    const stats=automatic?{changed:0,saved:0}:null;
+    const packed=await buildScene(a,n/100,stats);
     const text=await readGLTF(new File([packed],'preview.glb'));
     const preview=await job('parse',text);
     if(preview.removed||a.source.removed)throw Error('The geometry view skips faces. Repair the source before simplifying a GLB.');
     const held=assets.reduce((sum,item)=>sum+(item===a?0:item.packed?.size||0),0);
     if(held+packed.size>48*1024*1024)throw Error('Reset another GLB preview to free space.');
-    a.preview=preview;a.packed=packed;a.ratio=n;
-    a.note=fmt(a.source.f.length)+' → '+fmt(preview.f.length)+' triangles · GLB';
+    a.preview=preview;a.packed=packed;a.ratio=n;a.autoStats=stats;
+    a.note=fmt(a.source.f.length)+' → '+fmt(preview.f.length)+' triangles · GLB'+
+      (stats?' · '+stats.changed+' color maps reduced ('+mb(stats.saved)+' saved)':'');
     choose(a);
     comparison(true);
+    if(automatic){
+      try{await showColors()}catch(e){toast('Geometry shown. '+e.message)}
+    }
     $('effect').textContent=a.note+' · '+sceneSize(a,packed)+
       (preview.f.length>Math.ceil(a.source.f.length*n/100)?' · Protected edges limit reduction.':'');
     return;
@@ -238,12 +263,15 @@ $('preview').onclick=()=>run('Reducing geometry…',async()=>{
   const source=a.source.f.length,actual=a.preview.f.length,diff=source-actual;
   a.note=fmt(source)+' → '+fmt(actual)+' triangles'+(diff?' ('+(100*diff/source).toFixed(1)+'% fewer)':' · Clean copy, no further reduction at this target');
   choose(a);
-});
+  if(automatic)comparison(true);
+}
 $('home').onclick=()=>viewer.reset();
 $('closer').onclick=()=>viewer.zoom(1.2);
 $('further').onclick=()=>viewer.zoom(1/1.2);
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('[data-mode]').forEach(c=>c.setAttribute('aria-pressed',c===b));
+  viewer.material(null);original?.material(null);
+  $('colors').setAttribute('aria-pressed','false');
   viewer.mode(b.dataset.mode);
 });
 
@@ -252,7 +280,9 @@ function addFiles(files){
   run('Reading files locally…',async()=>{
     let failures=[],first=null;
     if(files.length>64)throw Error('Select at most 64 files including companions.');
+    if(files.reduce((n,f)=>n+f.size,0)>64*1024*1024)throw Error('Select at most 64 MiB at a time.');
     const selected=files.slice();
+    files.sort((a,b)=>Number(!/\.(glb|gltf)$/i.test(a.name))-Number(!/\.(glb|gltf)$/i.test(b.name)));
     const companions=files.filter(f=>/\.bin$/i.test(f.name));
     files=files.filter(f=>!/\.bin$/i.test(f.name));
     if(!files.length)throw Error('Select a .gltf together with its .bin file.');
@@ -267,10 +297,12 @@ function addFiles(files){
       try{
         if(file.size>12*1024*1024)throw Error('File exceeds 12 MiB.');
         const a={name,bytes:file.size};
-        if(/\.(obj|glb|gltf)$/i.test(name)){
+        if(/\.(obj|stl|glb|gltf)$/i.test(name)){
           const scene=/\.(glb|gltf)$/i.test(name);
           if(scene){a.format='glTF 2 · Geometry view';a.scene={file,selected}}
-          const text=scene?await readGLTF(file,companions):new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+          const stl=/\.stl$/i.test(name);
+          if(stl)a.format='STL · Unitless geometry';
+          const text=scene?await readGLTF(file,companions):stl?stlText(await file.arrayBuffer()):new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
           a.source=await job('parse',text);
           if(tri+a.source.f.length>400000||vert+a.source.v.length>500000)
             throw Error('Too much geometry in this session. Remove a mesh.');
@@ -279,7 +311,7 @@ function addFiles(files){
           Object.assign(a,await IO.image(file));
           if(pixels+a.width*a.height>64e6){IO.release(a.url);throw Error('Texture pool full. Remove an image.')}
           pixels+=a.width*a.height;
-        }else throw Error('Choose an OBJ, GLB, glTF, PNG, JPEG or WebP file.');
+        }else throw Error('Choose an OBJ, STL, GLB, glTF, PNG, JPEG or WebP file.');
         if(!first){
           if(hadSamplesOnly) for(const old of assets.splice(0))if(old.url)IO.release(old.url);
           first=a;
@@ -319,7 +351,7 @@ function confirmSave(title,description,label,fn) {
 $('save').onclick=()=>{
   const a=current;
   if(a.packed)return dialog('Save preview GLB',el('p',a.note+' · '+mb(a.packed.size)),
-    el('p','This saves the last preview with its original materials and images. Changes to the ratio apply only after Preview. Check texture distortion in your engine. Names and image metadata may remain.'),
+    el('p','This saves the last preview with its materials and preview images. Changes to the ratio apply only after Preview. Check texture distortion in your engine. Names and image metadata may remain.'),
     action('Save GLB',()=>download(stem(a)+'-preview.glb',a.packed),'wide primary'));
   if(a.url)return run('Resizing texture…',async()=>download(stem(a)+'-resized.png',await IO.resize(a.url,limits[1])));
   const data=Geo.obj(Geo.clean(mesh(a)));
@@ -330,11 +362,13 @@ $('save').onclick=()=>{
 $('batch').onclick=()=>{
   const list=batchMeshes();
   const pct=Number($('ratio').value);
-  dialog('Batch ZIP',el('p',list.length+' meshes · OBJ geometry only. Imported meshes take priority over examples.'),
-    action('Optimize originals · keep ~'+pct+'%',()=>confirmSave('Optimize batch',
+  const scenes=list.filter(a=>a.scene);
+  dialog('Batch ZIP',el('p','Automatic GLB optimization uses the selected profile and resizes color maps when smaller. OBJ actions save geometry only.'),
+    ...(scenes.length?[action('Optimize '+scenes.length+' GLB / glTF to ZIP',()=>run('Optimizing GLBs…',()=>batchScenes(scenes)),'primary wide')]:[]),
+    action('OBJ originals · keep ~'+pct+'%',()=>confirmSave('Optimize batch',
       'Start from each original, ignoring previews. Targets are approximate. Check the counts in the manifest. No archive is saved if a model fails.',
       'Build ZIP',()=>optimizeAll(list,pct))),
-    action('Save current previews',()=>savePreviews(list)));
+    action('Save OBJ previews',()=>savePreviews(list)));
 };
 function savePreviews(list){
   confirmSave('Batch export',list.length+' mesh previews will be saved in a ZIP. Textures are separate. When imported files are present, examples are excluded.','Save ZIP',()=>{
@@ -362,7 +396,7 @@ $('guide').onclick=()=>{
   dialog('MeshPilot · OBJ Preflight',
     el('h3','Inspect a mesh'),el('p','Drop up to 24 local OBJ, GLB, glTF or image files, 12 MiB each. Drag the preview on the right in comparison mode. In single view, drag to orbit, pinch or scroll to zoom, double-click to reset. Select matching .bin files with glTF. Static glTF 2 triangles only. No external downloads, skins, animation or compressed meshes. Findings refer to converted geometry.'),
     el('h3','Check a budget'),el('p','Target profiles are editable starting estimates for one asset, not engine requirements. Change the number to use a custom limit. Buffer estimates assume 32 bytes per vertex and 12 per triangle. Images use 4 bytes per pixel before compression or mipmaps. No FPS prediction.'),
-    el('h3','Optimize a copy'),el('p','The viewport skips broken and duplicate faces. Auto repair welds identical positions and removes unused vertices. It can join seams. Preview always starts from the original. Fit budget is approximate, with a minimum target of 5%. OBJ previews use spatial clustering. For GLB, enable Keep materials and choose Preview. Protected edges, separate triangles and UV seams can limit reduction. The viewport shows geometry, not texture shading. Check thin surfaces and seams. Reset restores the initial view. OBJ exports contain geometry only. Pack source GLB always uses the full original. Save preview GLB exports the simplified scene. Select local PNG/JPEG companions together with the model. The viewer shows geometry only.'),
+    el('h3','Optimize a copy'),el('p','The viewport skips broken and duplicate faces. Auto repair welds identical positions and removes unused vertices. It can join seams. Preview always starts from the original. Fit budget is approximate, with a minimum target of 5%. OBJ previews use spatial clustering. For GLB, enable Keep materials and choose Preview. Protected edges, separate triangles and UV seams can limit reduction. Choose Texture for a local base-color preview with repeat wrapping. Lighting, alpha and other material channels can look different in an engine. Check thin surfaces and seams. Reset restores the initial view. OBJ exports contain geometry only. Pack source GLB always uses the full original. Save preview GLB exports the simplified scene. Select local PNG/JPEG companions together with the model. Use Optimize automatically for a textured result.'),
     el('h3','Privacy and limits'),el('p','No asset uploads or analytics. Reports include local filenames. Textures are inspected separately. Up to 250,000 triangles and positions per mesh, 256 corners per face, 100,000 triangles for reduction and 32 megapixels per image.'),
     links);
 };
@@ -403,6 +437,8 @@ function comparison(active){
   if(!active){if(original)original.set(null);return;}
   if(!original)original=makeViewer($('before'));
   original.set(current.source);
+  if($('colors').getAttribute('aria-pressed')==='true'&&!busy)
+    run('Loading original colors…',showColors);
   original.sync(cameraState);
   $('leftCount').textContent='Source · '+fmt(current.source.f.length);
   $('rightCount').textContent='Preview · '+fmt(mesh(current).f.length);
@@ -421,7 +457,7 @@ $('compress').onclick=()=>run('Encoding WebP…',async()=>{
 });
 function performanceText(){
   const r=JSON.parse(report());
-  const rows=['MeshPilot 0.5 | Asset performance report',r.profile+' · '+fmt(r.triangleBudget)+' triangles / '+fmt(r.maxImageEdge)+' px per asset',
+  const rows=['MeshPilot 0.6 | Asset performance report',r.profile+' · '+fmt(r.triangleBudget)+' triangles / '+fmt(r.maxImageEdge)+' px per asset',
     'Estimates only. No frame times measured. Textures assume RGBA8 without mipmaps.'];
   for(const a of r.assets){
     rows.push('',JSON.stringify(a.name)+'  |  '+(a.overBudget?'OVER BUDGET':'Within budget'));
@@ -430,6 +466,7 @@ function performanceText(){
       if(a.lastWebP)rows.push('Last WebP export: '+a.lastWebP.summary);
       if(a.overBudget)rows.push('Resize to '+r.maxImageEdge+' px on the long side.');
     }else{
+      rows.push('Triangle budget fit '+budgetScore(a.previewTriangles,r.triangleBudget)+'/100');
       rows.push(a.operation,fmt(a.usableTriangles)+' → '+fmt(a.previewTriangles)+' usable triangles',
         mb(a.sourceBufferBytes)+' → '+mb(a.estimatedBufferBytes)+' estimated buffers');
       for(const f of a.sourceFindings)rows.push('Input: '+f.type+' × '+f.count);
@@ -461,7 +498,7 @@ function advice(a,pic,amount,limit){
 function sceneSize(a,blob){
   return sizeLine(a.bundleBytes,blob.size,'GLB').replace('Source file','Source total');
 }
-async function buildScene(a,ratio=1){
+async function buildScene(a,ratio=1,stats=null){
   const {file,selected}=a.scene;
   return readGLTF(file,selected,async(g,b,s)=>{
     // Count each referenced companion once. Ignore unrelated files in the same selection.
@@ -471,7 +508,7 @@ async function buildScene(a,ratio=1){
       const img=await IO.image(new Blob([bytes]));
       IO.release(img.url);
       return [img.width,img.height];
-    },ratio);
+    },ratio,stats?(...args)=>shrinkColor(...args,limits[1],stats):null);
     a.bundleBytes=selected.reduce((sum,f)=>sum+(f!==file&&names.delete(f.name)?f.size:0),file.size);
     return blob;
   });
@@ -598,4 +635,50 @@ async function orbitExample(){
   assets.push(a);
   choose(a);
   toast('Choose Preview to compare geometry. Save the GLB to inspect textures in Blender.');
+}
+
+
+async function showColors(){
+  const a=current;
+  if(!a.scene||a.geometryOnly||a.preview&&!a.packed)throw Error('Use a GLB with materials enabled.');
+  const result=await colorSurface(a.packed||await buildScene(a),mesh(a));
+  const source=!$('before').hidden?await colorSurface(await buildScene(a),a.source):null;
+  viewer.mode('solid');
+  viewer.material(result);
+  if(source)original.material(source);
+  $('colors').setAttribute('aria-pressed','true');
+  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed','false'));
+  toast('Base color · Repeat wrapping. Inspect alpha and lighting in your engine.');
+}
+$('colors').onclick=()=>run('Reading local colors…',showColors);
+$('theme').onclick=()=>{
+  const light=document.documentElement.classList.toggle('day');
+  $('theme').setAttribute('aria-pressed',light);$('theme').textContent=light?'☾':'☼';
+};
+$('stlSave').onclick=()=>{
+  const a=current;
+  dialog('Export binary STL',el('p','Unitless geometry only. Check scale, normals and watertightness in a slicer before printing.'),
+    action('Save STL',()=>run('Writing STL…',()=>download(stem(a)+'-mesh.stl',binarySTL(mesh(a)))),'primary wide'));
+};
+async function batchScenes(list){
+  if(list.length>12)throw Error('Select at most 12 scenes per GLB batch.');
+  const entries=[],report=[];
+  let bytes=0;
+  for(const a of list){
+    if(a.source.removed||a.source.f.length>100000)throw Error('Repair or split '+a.name+' first.');
+    const target=autoTarget(a.source.f.length,limits[0]),stats={changed:0,saved:0};
+    const packed=await buildScene(a,target/100,stats);
+    if((bytes+=packed.size)>48*1024*1024)throw Error('Output exceeds 48 MiB. Split the batch.');
+    const checked=await job('parse',await readGLTF(new File([packed],'batch.glb')));
+    if(checked.removed)throw Error('Invalid result for '+a.name);
+    const name=(entries.length+1)+'-'+stem(a)+'.glb';
+    entries.push({name,data:new Uint8Array(await packed.arrayBuffer())});
+    report.push({name,triangles:checked.f.length,bytes:packed.size,imagesReduced:stats.changed});
+  }
+  entries.push({name:'manifest.json',data:JSON.stringify(report,null,2)});
+  dialog('GLB batch ready',el('p',report.length+' scenes · '+mb(bytes)+' before ZIP overhead. Review textures and names before sharing.'),
+    action('Save GLB ZIP',()=>download('meshpilot-scenes.zip',IO.zip(entries)),'primary wide'));
+}
+if(location.protocol==='https:'&&'serviceWorker' in navigator){
+  navigator.serviceWorker.register('./sw.js').catch(()=>toast('Offline cache unavailable. Use the standalone ZIP instead.'));
 }
