@@ -1,6 +1,8 @@
 """Check OBJ geometry before importing game assets."""
 import argparse
+import json
 import math
+import stat
 import sys
 from pathlib import Path
 
@@ -53,25 +55,94 @@ def inspect(lines, budget=None):
     return len(points), triangles, errors
 
 
+def display(value):
+    """Keep each human-readable diagnostic on a single terminal line."""
+    return ''.join(c if c.isprintable() else ascii(c)[1:-1] for c in str(value))
+
+
+def inputs(root):
+    """Yield (path, error) for one explicit file or a directory tree."""
+    try:
+        info = root.stat()
+        if stat.S_ISREG(info.st_mode):
+            yield root, None
+            return
+        if not stat.S_ISDIR(info.st_mode):
+            yield root, 'expected a regular file or directory'
+            return
+        boundary = root.resolve(strict=True)
+    except (OSError, RuntimeError) as exc:
+        yield root, str(exc)
+        return
+
+    reported = False
+    pending = [root]
+    while pending:
+        path = pending.pop()
+        try:
+            # The caller chooses the root. Never descend through a link
+            # discovered beneath it, including Windows directory junctions.
+            if path != root:
+                info = path.lstat()
+                if (stat.S_ISLNK(info.st_mode) or
+                        getattr(info, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+                    continue
+                if not path.resolve(strict=True).is_relative_to(boundary):
+                    raise ValueError('path leaves the input directory')
+            if stat.S_ISDIR(info.st_mode):
+                children = sorted(path.iterdir(), key=lambda p: (p.name.casefold(), p.name))
+                pending.extend(reversed(children))
+            elif stat.S_ISREG(info.st_mode) and path.suffix.casefold() == '.obj':
+                reported = True
+                yield path, None
+        except (OSError, RuntimeError, ValueError) as exc:
+            reported = True
+            yield path, str(exc)
+    if not reported:
+        yield root, 'no regular .obj files found in directory'
+
+
+def check(path, error, budget):
+    vertices = triangles = None
+    if error is None:
+        try:
+            with path.open(encoding='utf-8-sig') as stream:
+                vertices, triangles, issues = inspect(stream, budget)
+        except (OSError, UnicodeError) as exc:
+            error = str(exc)
+    if error is not None:
+        issues = [error]
+    return {'name': str(path), 'vertices': vertices,
+            'estimated_triangles': triangles, 'issues': issues}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('files', nargs='+', type=Path)
+    parser.add_argument('files', nargs='+', type=Path,
+                        help='OBJ files or directories to scan recursively (skip nested links)')
     parser.add_argument('--budget', type=int, help='maximum triangles per file')
+    parser.add_argument('--json', action='store_true', help='print a single JSON report')
     args = parser.parse_args()
     if args.budget is not None and args.budget < 0:
         parser.error('budget must be nonnegative')
     failed = False
-    for path in args.files:
-        try:
-            with path.open(encoding='utf-8-sig') as stream:
-                count, triangles, errors = inspect(stream, args.budget)
-            print(f'{path}: {count} vertex records, {triangles} estimated triangles')
-            for issue in errors:
-                print('  ' + issue)
-            failed |= bool(errors)
-        except (OSError, UnicodeError) as exc:
-            print(f'{path}: {exc}', file=sys.stderr)
-            failed = True
+    reports = []
+    for root in args.files:
+        for path, error in inputs(root):
+            report = check(path, error, args.budget)
+            issues = report['issues']
+            failed |= bool(issues)
+            if args.json:
+                reports.append(report)
+            elif report['vertices'] is None:
+                print(f'{display(path)}: {display(issues[0])}', file=sys.stderr)
+            else:
+                print(f"{display(path)}: {report['vertices']} vertex records, "
+                      f"{report['estimated_triangles']} estimated triangles")
+                for issue in issues:
+                    print('  ' + display(issue))
+    if args.json:
+        print(json.dumps({'passed': not failed, 'files': reports}))
     return int(failed)
 
 
