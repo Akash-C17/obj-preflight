@@ -8,15 +8,18 @@ Compare a 3D model with a lighter copy before you export it. Open **OBJ, GLB or 
 
 **Reproduce this result** · Choose **Mobile** under Preset, click **Preview**, then **Compare side by side**. Drag the right view to rotate both. Pip dropped from 15,120 to 3,851 triangles in this run. Inspect the antenna and edges to see what changed.
 
-Free under the [MIT license](LICENSE). No sign-in, API keys or uploads. Use **Pack source GLB** for a textured scene or **Export OBJ** for simplified geometry. Keep your originals.
+Free under the [MIT license](LICENSE). No sign-in, API keys or uploads. Simplify a textured GLB or export geometry-only OBJ copies. Keep your originals.
 
-## Pack glTF and textures into a single GLB
+## Simplify a GLB without stripping materials
 
-**Try without your own files** — Open [MeshPilot](https://maisamakife1-ai.github.io/obj-preflight/), choose **Examples → GLB lab**, then **Pack source GLB → Save GLB**. In Blender Material Preview, look for a mint checkerboard with an orange center.
+**Try without your own files** — Open [MeshPilot](https://maisamakife1-ai.github.io/obj-preflight/), choose **Examples → GLB lab**, keep the default 50% and click **Preview**. The sample goes from 512 to 256 triangles. Choose **Save preview GLB → Save GLB**. In Blender Material Preview, look for a mint checkerboard with an orange center.
 
 1. Choose **Import files** and select the static `.gltf`, its `.bin` and matching PNG or JPEG files together. Use plain filenames in one directory. You can also start with a self-contained GLB.
-2. Pick the model card and choose **Pack source GLB**. The viewer shows geometry. Packing reads the original scene independently, preserves its core materials, UVs and texture bytes and removes unreferenced vertices. It ignores Preview and Auto repair.
-3. Check the size and save the GLB. Open it in Blender using **File → Import → glTF 2.0** and switch to Material Preview. Check the UV seams before distributing it. Companion files are excluded from the displayed input file size.
+2. Pick the model card. Leave **Keep materials & textures** enabled, set the target and click **Preview**. The viewer compares geometry from the actual export. It does not shade textures. Inspect the silhouette and triangle count.
+3. Choose **Save preview GLB** to save that exact preview. After changing the slider, run Preview again to update it. Choose **Pack source GLB** instead for the original triangles with their textures.
+4. Check the file size. Open it in Blender using **File → Import → glTF 2.0** and switch to Material Preview. Check the UV seams before distributing it. Companion files are excluded from the displayed input file size.
+
+The reducer works within each material primitive, fixing borders and protecting UV orientation. Retained vertices keep their original attributes. Triangle targets are approximate. Small parts, open borders, seams or non-indexed triangles can prevent reduction. Check for distorted textures, shading changes and intersections before replacing the original. Preview supports up to 100,000 triangles. Batch ZIP, LOD packs and Auto repair produce geometry-only OBJ copies.
 
 Use one static scene with all nodes and meshes in use, triangle primitives, core glTF 2 materials and embedded or local PNG/JPEG textures. No extensions, morph targets, animation, skins or cameras. The packed file must fit 12 MiB. Custom extras are removed. Names and image metadata can remain.
 
@@ -47,7 +50,7 @@ Use one static scene with all nodes and meshes in use, triangle primitives, core
 
 Pick **Mobile** (25%), **Balanced** (50%), **Detail** (80%) or **Fit budget** and click **Preview**. Choose **Compare side by side** and drag the right view to rotate both. The left view shows the source after invalid faces were filtered. Fit budget rounds down to a 5% step with a 5% minimum. Check the actual count before shipping.
 
-- **GLB and glTF 2.0** · Import static triangle scenes with float positions. Choose a matching local .bin alongside a .gltf, or use embedded data. No network requests for missing files. Use plain uncompressed files without required extensions, sparse data, morph targets, skins or animations. The preview uses geometry only. Pack source GLB uses the original scene. The Python CLI remains OBJ-only.
+- **GLB and glTF 2.0** · Import static triangle scenes with float positions. Choose a matching local .bin alongside a .gltf, or use embedded data. No network requests for missing files. Use plain uncompressed files without required extensions, sparse data, morph targets, skins or animations. The viewport shows geometry only. Save preview GLB keeps the simplified scene’s materials. Pack source GLB uses the original scene. The Python CLI remains OBJ-only.
 - **Auto repair** · Exact welding can join seams. Reversed duplicate faces may be intentional. Check the preview before saving. Repair and simplification each start from the source. To simplify a welded mesh, export and reopen it first.
 - **Textures** · Use **Compress WebP** to export a resized copy at the chosen quality in supported browsers. Compare the actual file sizes. For lossless encoding use PNG.
 - **Report** · Save a readable text summary or JSON for all open assets. Size estimates describe geometry buffers and decoded pixels, without measuring FPS. Reports contain filenames.
