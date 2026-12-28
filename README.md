@@ -17,7 +17,7 @@ Free under the [MIT license](LICENSE). No sign-in, API keys or uploads. Simplify
 1. Choose **Import files** and select the static `.gltf`, its `.bin` and matching PNG or JPEG files together. Use plain filenames in one directory. You can also start with a self-contained GLB.
 2. Pick the model card. Leave **Keep materials & textures** enabled, set the target and click **Preview**. The viewer compares geometry from the actual export. It does not shade textures. Inspect the silhouette and triangle count.
 3. Choose **Save preview GLB** to save that exact preview. After changing the slider, run Preview again to update it. Choose **Pack source GLB** instead for the original triangles with their textures.
-4. Check the file size. Open it in Blender using **File → Import → glTF 2.0** and switch to Material Preview. Check the UV seams before distributing it. Companion files are excluded from the displayed input file size.
+4. Check the file size. Open it in Blender using **File → Import → glTF 2.0** and switch to Material Preview. Check the UV seams before distributing it. The GLB size comparison includes referenced local companion files once each.
 
 The reducer works within each material primitive, fixing borders and protecting UV orientation. Retained vertices keep their original attributes. Triangle targets are approximate. Small parts, open borders, seams or non-indexed triangles can prevent reduction. Check for distorted textures, shading changes and intersections before replacing the original. Preview supports up to 100,000 triangles. Batch ZIP, LOD packs and Auto repair produce geometry-only OBJ copies.
 
