@@ -2,13 +2,39 @@
 
 Compare a 3D model with a lighter copy before you export it. Open **OBJ, GLB or glTF** in your browser, check triangle budgets, simplify geometry and compress textures. Your files stay on your device.
 
-[**Try the sample robot →**](https://maisamakife1-ai.github.io/obj-preflight/) · [Download for offline use](https://github.com/maisamakife1-ai/obj-preflight/releases/latest) · [Blender add-on](meshpilot_blender.py) · [First contributions](#contribute)
+[**Try the sample robot →**](https://maisamakife1-ai.github.io/obj-preflight/) · [Three guided examples](https://maisamakife1-ai.github.io/obj-preflight/guide.html) · [Download for offline use](https://github.com/maisamakife1-ai/obj-preflight/releases/latest) · [Blender add-on](meshpilot_blender.py) · [First contributions](#contribute)
 
 [![MeshPilot compares Pip at 15,120 triangles with a 3,851-triangle preview in the same pose](meshpilot-comparison.jpg)](https://maisamakife1-ai.github.io/obj-preflight/)
 
 **Reproduce this result** · Choose **Mobile** under Preset, click **Preview**, then **Compare side by side**. Drag the right view to rotate both. Pip dropped from 15,120 to 3,851 triangles in this run. Inspect the antenna and edges to see what changed.
 
-Free under the [MIT license](LICENSE). No sign-in, API keys or uploads. Browser exports are geometry-only OBJ copies. Keep the original if you need materials or animation.
+Free under the [MIT license](LICENSE). No sign-in, API keys or uploads. Use **Pack source GLB** for a textured scene or **Export OBJ** for simplified geometry. Keep your originals.
+
+## Pack glTF and textures into a single GLB
+
+**Try without your own files** — Open [MeshPilot](https://maisamakife1-ai.github.io/obj-preflight/), choose **Examples → GLB lab**, then **Pack source GLB → Save GLB**. In Blender Material Preview, look for a mint checkerboard with an orange center.
+
+1. Choose **Import files** and select the static `.gltf`, its `.bin` and matching PNG or JPEG files together. Use plain filenames in one directory. You can also start with a self-contained GLB.
+2. Pick the model card and choose **Pack source GLB**. The viewer shows geometry. Packing reads the original scene independently, preserves its core materials, UVs and texture bytes and removes unreferenced vertices. It ignores Preview and Auto repair.
+3. Check the size and save the GLB. Open it in Blender using **File → Import → glTF 2.0** and switch to Material Preview. Check the UV seams before distributing it. Companion files are excluded from the displayed input file size.
+
+Use one static scene with all nodes and meshes in use, triangle primitives, core glTF 2 materials and embedded or local PNG/JPEG textures. No extensions, morph targets, animation, skins or cameras. The packed file must fit 12 MiB. Custom extras are removed. Names and image metadata can remain.
+
+## Which tool should I use?
+
+| Goal | Try this | Check before shipping |
+| --- | --- | --- |
+| Reduce several props | Import them together, choose a keep percentage, then **Batch ZIP → Optimize originals**. | Open the ZIP manifest for actual counts and sizes. Outputs are geometry-only OBJ files. |
+| Reduce texture size | Open **Examples → Texture lab**, choose **Compare WebP** and move the comparison slider. | Inspect grid labels at the new resolution. Compare WebP bytes with estimated decoded GPU memory. |
+| Meet a game budget | Pick an engine profile, enter your own limit and read **Next step**. | A smaller file need not use less GPU memory. Profile the result in your engine. |
+
+### Engine checks
+
+- **Roblox Studio** — Try one OBJ prop with the Roblox profile. Import a copy into Studio and compare its scale and silhouette with the original. Keep your source for materials.
+- **Unity** — Use the Unity profile, preview several percentages and export an LOD pack. Import copies, assign each mesh to an LOD Group and move the camera through each transition.
+- **Unreal** — Preview against the Unreal budget and inspect thin edges in Wireframe. Check the imported copy in the Static Mesh Editor for scale, normals and collision before replacing a prop.
+- **Blender** — Reopen the packed GLB and inspect the material in the Shader Editor. For LOD work on the original scene, see the [optional add-on](#blender-add-on).
+
 
 ## Try it in your browser
 
@@ -21,7 +47,7 @@ Free under the [MIT license](LICENSE). No sign-in, API keys or uploads. Browser 
 
 Pick **Mobile** (25%), **Balanced** (50%), **Detail** (80%) or **Fit budget** and click **Preview**. Choose **Compare side by side** and drag the right view to rotate both. The left view shows the source after invalid faces were filtered. Fit budget rounds down to a 5% step with a 5% minimum. Check the actual count before shipping.
 
-- **GLB and glTF 2.0** · Import static triangle scenes with float positions. Choose a matching local .bin alongside a .gltf, or use embedded data. No network requests for missing files. Use plain uncompressed files without required extensions, sparse data, morph targets, skins or animations. Only geometry is imported. Exports are OBJ, with no materials, UVs or scene hierarchy. The Python CLI remains OBJ-only.
+- **GLB and glTF 2.0** · Import static triangle scenes with float positions. Choose a matching local .bin alongside a .gltf, or use embedded data. No network requests for missing files. Use plain uncompressed files without required extensions, sparse data, morph targets, skins or animations. The preview uses geometry only. Pack source GLB uses the original scene. The Python CLI remains OBJ-only.
 - **Auto repair** · Exact welding can join seams. Reversed duplicate faces may be intentional. Check the preview before saving. Repair and simplification each start from the source. To simplify a welded mesh, export and reopen it first.
 - **Textures** · Use **Compress WebP** to export a resized copy at the chosen quality in supported browsers. Compare the actual file sizes. For lossless encoding use PNG.
 - **Report** · Save a readable text summary or JSON for all open assets. Size estimates describe geometry buffers and decoded pixels, without measuring FPS. Reports contain filenames.
@@ -39,7 +65,7 @@ These are editable project examples, not engine limits. Buffer estimates use 32 
 
 ### Export limits
 
-**Keep your original assets.** Browser exports include positions and triangle indices only. They omit materials, UVs, supplied normals, vertex colors and groups. Reversed duplicate faces are also skipped. The repair tool removes invalid geometry without guessing how to fill holes. Vertex clustering can distort shapes, open seams or leave small parts unchanged. Check each result before replacing anything.
+**Keep your original assets.** OBJ exports include positions and triangle indices only. They omit materials, UVs, supplied normals, vertex colors and groups. Reversed duplicate faces are also skipped. The repair tool removes invalid geometry without guessing how to fill holes. Vertex clustering can distort shapes, open seams or leave small parts unchanged. Check each result before replacing anything.
 
 The browser accepts up to 24 assets, 12 MiB each. One OBJ may contain up to 250,000 positions and 250,000 requested triangles, with 256 corners per polygon. The session holds up to 400,000 triangles and 500,000 positions. Triangulate exceptionally complex polygons first. Browser reduction is capped at 100,000 triangles. Static images are limited to 32 megapixels per image and 64 megapixels per session. Reports include filenames.
 
