@@ -46,14 +46,18 @@ jobs:
           JS
           sed -i '/<\/body>/i <script src="smoke.js"></script>' index.html
           python - <<'PYTHON'
-          import json, pathlib, subprocess, time, urllib.request
+          import json, pathlib, subprocess, tempfile, time, urllib.request, urllib.error, shutil
           base = 'http://127.0.0.1:9515'
           def call(path, data=None):
               req = urllib.request.Request(base + path,
                   None if data is None else json.dumps(data).encode(),
                   {'Content-Type': 'application/json'})
-              with urllib.request.urlopen(req, timeout=15) as r:
-                  return json.load(r)['value']
+              try:
+                  with urllib.request.urlopen(req, timeout=20) as r:
+                      return json.load(r)['value']
+              except urllib.error.HTTPError as e:
+                  print(json.load(e)['value']['message'][:600])
+                  raise
           for driver, browser, key in [('chromedriver','chrome','goog:chromeOptions'),
                                        ('msedgedriver','MicrosoftEdge','ms:edgeOptions')]:
               proc = subprocess.Popen([driver, '--port=9515'])
@@ -67,10 +71,11 @@ jobs:
                       except OSError:
                           pass
                       time.sleep(.1)
-                  flags = ['--headless','--no-first-run','--disable-background-networking','--disable-sync']
+                  flags = ['--headless=new','--no-first-run','--disable-background-networking','--disable-sync',
+                           '--user-data-dir='+tempfile.mkdtemp(), '--disable-dev-shm-usage','--remote-debugging-port=0']
                   if browser == 'MicrosoftEdge':
-                      flags.append('--disable-webgl')
-                  caps = {'browserName':browser, key:{'args':flags}}
+                      flags.extend(['--disable-webgl','--disable-gpu','--no-default-browser-check'])
+                  caps = {'browserName':browser, key:{'args':flags,'binary':shutil.which('microsoft-edge' if browser=='MicrosoftEdge' else 'google-chrome')}}
                   session = call('/session', {'capabilities':{'alwaysMatch':caps}})
                   path = '/session/' + session['sessionId']
                   call(path + '/url', {'url':pathlib.Path('index.html').resolve().as_uri()+'#orbit'})
