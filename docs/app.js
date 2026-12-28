@@ -132,7 +132,7 @@ function choose(a){
   $('saveText').textContent=$('save').disabled?'Preview to export GLB':a.packed?'Save preview GLB':pic?'Export PNG':'Export OBJ';
   $('exportNote').textContent=$('save').disabled?'Keep materials on for textured export':a.packed?'Materials & textures · '+mb(a.packed.size):pic?'Resizes a copy · No upscaling':'Geometry only · No UVs, materials or colors';
   $('restore').disabled=!a.preview;
-  $('effect').textContent=a.note||'';
+  $('effect').textContent=a.packed?a.note+' · '+sceneSize(a,a.packed):a.note||'';
   $('ratio').value=a.ratio||50;
   $('scroll').scrollTop=0;
   update();
@@ -229,7 +229,7 @@ $('preview').onclick=()=>run('Reducing geometry…',async()=>{
     a.note=fmt(a.source.f.length)+' → '+fmt(preview.f.length)+' triangles · GLB';
     choose(a);
     comparison(true);
-    $('effect').textContent=a.note+' · '+sizeLine(a.bytes,packed.size,'GLB')+
+    $('effect').textContent=a.note+' · '+sceneSize(a,packed)+
       (preview.f.length>Math.ceil(a.source.f.length*n/100)?' · Protected edges limit reduction.':'');
     return;
   }
@@ -450,18 +450,28 @@ function advice(a,pic,amount,limit){
   }
   $('tip').textContent=name+' · '+tips.join(' ');
 }
+function sceneSize(a,blob){
+  return sizeLine(a.bundleBytes,blob.size,'GLB').replace('Source file','Source total');
+}
 async function buildScene(a,ratio=1){
   const {file,selected}=a.scene;
-  return readGLTF(file,selected,(g,b,s)=>packScene(g,b,s,selected,async bytes=>{
-    const img=await IO.image(new Blob([bytes]));
-    IO.release(img.url);
-    return [img.width,img.height];
-  },ratio));
+  return readGLTF(file,selected,async(g,b,s)=>{
+    // Count each referenced companion once. Ignore unrelated files in the same selection.
+    const names=new Set([...g.buffers,...(g.images??[])].map(item=>item.uri)
+      .filter(uri=>typeof uri==='string'&&!uri.startsWith('data:')));
+    const blob=await packScene(g,b,s,selected,async bytes=>{
+      const img=await IO.image(new Blob([bytes]));
+      IO.release(img.url);
+      return [img.width,img.height];
+    },ratio);
+    a.bundleBytes=selected.reduce((sum,f)=>sum+(f!==file&&names.delete(f.name)?f.size:0),file.size);
+    return blob;
+  });
 }
 async function packOriginal(a){
   const blob=await buildScene(a);
-  dialog('Packed source GLB',el('p',sizeLine(a.bytes,blob.size,'GLB')),
-    el('p','Source size excludes companion files. This copy embeds textures, keeps original triangles and materials, and removes unused vertices. Preview edits are excluded. Source names and image metadata may remain.'),
+  dialog('Packed source GLB',el('p',sceneSize(a,blob)),
+    el('p','This copy embeds textures, keeps original triangles and materials, and removes unused vertices. Preview edits are excluded. Source names and image metadata may remain.'),
     action('Save GLB',()=>download(stem(a)+'-packed.glb',blob),'primary wide'));
 }
 async function optimizeAll(list,pct){
