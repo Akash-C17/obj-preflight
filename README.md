@@ -1,8 +1,45 @@
-# OBJ Preflight
+# MeshPilot · OBJ Preflight
 
-Check one Wavefront OBJ or an entire export folder before import. Find broken faces by line number, set a triangle budget per mesh, or save a JSON report for a build pipeline. Works offline with Python 3.10+ and the standard library.
+[**Open the browser workbench**](https://maisamakife1-ai.github.io/obj-preflight/) · [Download the project](https://github.com/maisamakife1-ai/obj-preflight/archive/refs/heads/main.zip) · [Blender add-on](meshpilot_blender.py) · [Starter issues](https://github.com/maisamakife1-ai/obj-preflight/labels/good%20first%20issue)
 
-**[Try the interactive repair](https://maisamakife1-ai.github.io/obj-preflight/)** · [Download source](https://github.com/maisamakife1-ai/obj-preflight/archive/refs/heads/main.zip) · [Find a starter issue](https://github.com/maisamakife1-ai/obj-preflight/labels/good%20first%20issue)
+Inspect an export, find bad faces and make lighter geometry copies. MeshPilot includes a browser workbench, a Blender add-on and the original dependency-free Python checker. No API keys, sign-in, paid services or asset uploads are required.
+
+## Try it in your browser
+
+1. Orbit **Pip**, the sample robot. Switch to Wireframe or Normals. Set a smaller triangle budget to see how far the model is over target.
+2. Choose **Preview** to compare the estimated and actual triangle count. **Reset** restores the source. **LOD pack** exports geometry at full detail and roughly 50% and 25%, with a manifest showing actual counts.
+3. Under **Examples**, open the repair lab to inspect invalid and duplicate faces. Try **Clean geometry** to remove unused positions. The viewer already skips unusable faces.
+4. Drop in local OBJ files, PNGs, JPEGs or WebPs. Use **Report** for the asset list and findings or **Batch ZIP** to collect mesh previews. Select an image to check dimensions and save a resized PNG. Images are checked separately from meshes.
+
+Prefer to work offline? Extract the source ZIP and open `docs/index.html` in a modern desktop browser. Keep the files together. With a local file URL, processing runs on the main thread, so large reductions may briefly pause the interface.
+
+| Target profile | Starting triangle budget | Longest image side |
+| --- | ---: | ---: |
+| Roblox | 20,000 | 1,024 px |
+| Unity | 40,000 | 2,048 px |
+| Unreal | 80,000 | 4,096 px |
+| Godot | 30,000 | 2,048 px |
+
+These are editable project examples, not engine limits. Buffer estimates use 32 bytes per vertex and 12 per triangle. Image estimates assume 4 bytes per pixel before compression and mipmaps. Measure actual memory and frame time in your engine.
+
+### Export limits
+
+**Keep your original assets.** Browser exports include positions and triangle indices only. They omit materials, UVs, supplied normals, vertex colors and groups. Reversed duplicate faces are also skipped. The repair tool removes invalid geometry without guessing how to fill holes. Vertex clustering can distort shapes, open seams or leave small parts unchanged. Check each result before replacing anything.
+
+The browser accepts up to 24 assets, 12 MiB each. One OBJ may contain up to 250,000 positions and 250,000 requested triangles, with 256 corners per polygon. The session holds up to 400,000 triangles and 500,000 positions. Triangulate exceptionally complex polygons first. Browser reduction is capped at 100,000 triangles. Static images are limited to 32 megapixels per image and 64 megapixels per session. Reports include filenames.
+
+## Blender add-on
+
+In Blender Preferences, under Add-ons, choose **Install from Disk** and select the extracted `meshpilot_blender.py` file. Enable MeshPilot. In Object Mode select a mesh and open the 3D Viewport sidebar with **N → MeshPilot**.
+
+- **Check selected meshes** reports evaluated triangle counts, unused positions, zero-area triangles and oversized images referenced by top-level Image Texture nodes.
+- **Create LOD copies** puts two copies with editable Decimate modifiers in a new collection. They start hidden in the viewport and render. Reveal them individually in the Outliner. They share the base mesh, so make the mesh single-user before manually editing vertices or applying a modifier.
+
+Tested in Blender 4.3.2 in background mode. A 960-triangle test sphere yielded 480 and 240 triangles with default ratios. Actual counts depend on geometry and modifiers.
+
+## Python CLI
+
+Check one Wavefront OBJ or an entire export folder. The Python CLI validates source records and never rewrites assets. Its estimates include index-valid duplicate or degenerate faces. The browser shows surviving triangles after filtering, so these counts can differ on damaged input.
 
 ## First run
 
@@ -20,7 +57,7 @@ The sample tile has four vertices and two triangles. The demo shows why a differ
 | `f 1 3 5` | Vertex 5 does not exist. Only the first triangle counts. |
 | `f 1 3 4` | The two triangles share a diagonal and fill the square. |
 
-The [demo](test_demo.py) supplies both versions. The checker leaves your assets unchanged.
+The [six-line example](https://maisamakife1-ai.github.io/obj-preflight/repair.html) shows the repair. The [demo](test_demo.py) supplies both versions. The checker leaves your assets unchanged.
 
 ## Check a folder or a single file
 
@@ -65,6 +102,8 @@ Use UTF-8 files with vertices before faces and one record per line. Positive and
 Estimates count n−2 triangles per index-valid face, including duplicates and degenerate triangles. UVs, normals, materials, self-intersections and polygon area are unchecked. Triangulate before export for triangle area checks. Passing does not guarantee successful import.
 
 ## Contribute
+
+Run `python -m unittest -v` from the project root for CLI tests. Run `node test_geometry.cjs` with a modern Node.js for the browser geometry tests.
 
 [Follow the contributor guide](CONTRIBUTING.md) to run the tests and find the right function. A tiny, original OBJ that reproduces an unexpected result is especially helpful. Keep private assets out of reports.
 
