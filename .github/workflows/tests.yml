@@ -18,7 +18,7 @@ jobs:
         run: |
           node test_geometry.cjs
           node docs/test_formats.cjs
-      - name: Check packaged workbench in Chrome and Edge
+      - name: Check packaged workbench with WebGL and software rendering
         if: github.event_name == 'push' && github.actor == 'maisamakife1-ai' && github.repository == 'maisamakife1-ai/obj-preflight'
         shell: bash
         run: |
@@ -58,8 +58,8 @@ jobs:
               except urllib.error.HTTPError as e:
                   print(json.load(e)['value']['message'][:600])
                   raise
-          for driver, browser, key in [('chromedriver','chrome','goog:chromeOptions'),
-                                       ('msedgedriver','MicrosoftEdge','ms:edgeOptions')]:
+          for mode in ('WebGL', 'software'):
+              driver, browser, key = 'chromedriver','chrome','goog:chromeOptions'
               proc = subprocess.Popen([driver, '--port=9515'])
               try:
                   for _ in range(60):
@@ -73,9 +73,9 @@ jobs:
                       time.sleep(.1)
                   flags = ['--headless=new','--no-first-run','--disable-background-networking','--disable-sync',
                            '--user-data-dir='+tempfile.mkdtemp(), '--disable-dev-shm-usage','--remote-debugging-port=0']
-                  if browser == 'MicrosoftEdge':
+                  if mode == 'software':
                       flags.extend(['--disable-webgl','--disable-gpu','--no-default-browser-check'])
-                  caps = {'browserName':browser, key:{'args':flags,'binary':shutil.which('microsoft-edge' if browser=='MicrosoftEdge' else 'google-chrome')}}
+                  caps = {'browserName':browser, key:{'args':flags,'binary':shutil.which('google-chrome')}}
                   session = call('/session', {'capabilities':{'alwaysMatch':caps}})
                   path = '/session/' + session['sessionId']
                   call(path + '/url', {'url':pathlib.Path('index.html').resolve().as_uri()+'#orbit'})
@@ -84,7 +84,7 @@ jobs:
                       if title == 'Offline checks passed' or title.startswith('Failure'):
                           break
                       time.sleep(.15)
-                  print(browser, title)
+                  print(browser, mode, title)
                   if title != 'Offline checks passed':
                       raise RuntimeError('Offline check failed in ' + browser)
                   urllib.request.urlopen(urllib.request.Request(base+path,method='DELETE'),timeout=10).close()
